@@ -329,8 +329,8 @@
   mes(110, null, 'galaxies', 'NGC 205', 'Small elliptical galaxy that orbits the Andromeda Galaxy.', 'A faint oval with a few dark dust patches.', { k: 'andromeda', f: 0.35, x: ['M31', 'Andromeda Galaxy'] });
 
   /* ---------- More well-known deep-sky objects ---------- */
-  add('doublecluster', 'Double Cluster', 'clusters', 'NGC 869|NGC 884|h and Chi Persei|h and χ Persei', 'Two open clusters side by side in Perseus.', 'Two crowds of stars with a few orange giants among the blue.', { k: 'perseus', f: 1.4 });
-  add('hyades', 'Hyades', 'clusters', 'Melotte 25|Caldwell 41', 'Nearest open cluster to the Sun, the V-shaped face of Taurus.', 'A V of stars around (but not including) Aldebaran.', { k: 'taurus', f: 6, q: ['Hyades', 'Hyades cluster'] });
+  add('doublecluster', 'Double Cluster', 'clusters', 'NGC 869|NGC 884|h and Chi Persei|h and χ Persei', 'Two open clusters side by side in Perseus.', 'Two crowds of stars with a few orange giants among the blue.', { k: 'perseus', f: 1.4, x: ['NGC 1850', 'Large Magellanic Cloud'] });
+  add('hyades', 'Hyades', 'clusters', 'Melotte 25|Caldwell 41', 'Nearest open cluster to the Sun, the V-shaped face of Taurus.', 'A V of stars around (but not including) Aldebaran.', { k: 'taurus', f: 6, q: ['Hyades', 'Hyades cluster'], x: ['Cerro Hyades', 'Patagonian'] });
   add('ngc253', 'Sculptor Galaxy', 'galaxies', 'NGC 253|Silver Coin Galaxy', 'Bright, dusty spiral galaxy forming stars fast.', 'Clumpy dust and a burst of star birth at the centre.', { f: 0.5 });
   add('ngc891', 'NGC 891', 'galaxies', '', 'Spiral galaxy seen exactly edge-on, much like the Milky Way would look from outside.', 'A thin dark dust lane along the middle.', { k: 'andromeda', f: 0.2 });
   add('ngc7331', 'NGC 7331', 'galaxies', '', 'Large spiral galaxy in Pegasus, sometimes called a twin of the Milky Way.', 'A bright bulge and tightly wound arms tilted toward us.', { k: 'pegasus', f: 0.2 });
@@ -343,7 +343,7 @@
   add('pelican', 'Pelican Nebula', 'nebulae', 'IC 5070', 'Nebula beside the North America Nebula in Cygnus.', 'A sharp ridge of gas and dust shaped like a pelican\'s head.', { k: 'cygnus', f: 1.0 });
   add('witchhead', 'Witch Head Nebula', 'nebulae', 'IC 2118', 'Faint reflection nebula lit by the star Rigel.', 'Blue dust shaped like a profile of a face.', { k: 'orion', f: 3 });
   add('barnardloop', 'Barnard\'s Loop', 'nebulae', 'Sh2-276|Sh 2-276', 'Huge arc of glowing gas around Orion\'s belt and sword.', 'A faint red arc on wide-field photos of Orion.', { k: 'orion', f: 18 });
-  add('coalsack', 'Coalsack Nebula', 'nebulae', 'Caldwell 99', 'Dark cloud of dust next to the Southern Cross, visible without a telescope.', 'A starless dark patch in the Milky Way.', { k: 'crux', f: 7 });
+  add('coalsack', 'Coalsack Nebula', 'nebulae', 'Caldwell 99', 'Dark cloud of dust next to the Southern Cross, visible without a telescope.', 'A starless dark patch in the Milky Way.', { k: 'crux', f: 7, x: ['Northern Coalsack'] });
   add('iris', 'Iris Nebula', 'nebulae', 'NGC 7023|Caldwell 4', 'Reflection nebula in Cepheus.', 'Blue dust around a bright young star, with dark filaments.', { f: 0.5 });
   add('crescent', 'Crescent Nebula', 'nebulae', 'NGC 6888', 'Shell of gas blown by a Wolf-Rayet star in Cygnus.', 'A bright arc on one side of a bubble of gas.', { k: 'cygnus', f: 0.4 });
   add('eskimo', 'Eskimo Nebula', 'nebulae', 'NGC 2392|Clownface Nebula', 'Planetary nebula in Gemini.', 'An inner bubble inside a ring of comet-shaped streaks.', { k: 'gemini', f: 0.05 });
@@ -378,7 +378,7 @@
   con('sagittarius', 'Sagittarius', 'The Archer|Teapot|Dhanu', 'Points toward the centre of the Milky Way.', ['sgra', 'm8', 'm20', 'm17'], 'The Teapot shape, with the Milky Way rising like steam.');
   con('taurus', 'Taurus', 'The Bull|Vrishabha', 'The Bull, with the Pleiades and the Hyades.', ['aldebaran', 'm45', 'm1'], 'The V-shaped Hyades and the Pleiades nearby.', { x: ['Taurus-Littrow', 'Taurus rocket', 'Taurus XL', 'Apollo 17', 'Pioneer 10', 'Pioneer plaque'] });
   con('gemini', 'Gemini', 'The Twins|Mithuna', 'The Twins, Castor and Pollux.', [], 'Two bright stars side by side.', { x: ['Gemini Observatory', 'Gemini North', 'Gemini South', 'Gemini telescope', 'GMOS', 'Project Gemini', 'Gemini program', 'Gemini programme', 'Gemini spacecraft', 'Gemini capsule', 'Gemini mission', 'Gemini-Titan', 'astronaut', 'NOIRLab'] });
-  con('leo', 'Leo', 'The Lion|Simha', 'The Lion, with a sickle-shaped head.', [], 'The backwards question mark ending at Regulus.', { x: ['low Earth orbit', 'LEO', 'Leo Triplet', 'Leo I', 'Leo P', 'Leo T'] });
+  con('leo', 'Leo', 'The Lion|Simha', 'The Lion, with a sickle-shaped head.', [], 'The backwards question mark ending at Regulus.', { x: ['low Earth orbit', 'LEO', 'Leo Triplet', 'Leo I', 'Leo P', 'Leo T', 'Leo Minor'] });
   con('canismajor', 'Canis Major', 'Great Dog', 'The Great Dog, with Sirius, the brightest star at night.', ['sirius'], 'Sirius, the brightest point in the sky on winter evenings.');
   con('crux', 'Crux', 'Southern Cross', 'Smallest constellation, a cross near the south celestial pole.', ['jewelbox'], 'The cross and the dark Coalsack Nebula beside it.', { pat: 'Southern Cross' });
   con('centaurus', 'Centaurus', 'The Centaur', 'Large southern constellation with the nearest stars to the Sun.', ['alphacen', 'proxima', 'omegacen', 'cena'], 'Alpha and Beta Centauri pointing to the Southern Cross.');

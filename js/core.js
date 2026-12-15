@@ -276,6 +276,10 @@
     if (entry && /^m\d+$/.test(entry.id) && /(?:^|[_\W])(?:vir|viirs|modis)(?:[_\W]|$)/i.test((rec.title || '') + ' ' + (rec.sourceRecordId || ''))) {
       return { score: 0, basis: 'An Earth satellite camera band (VIIRS or MODIS), not a Messier object' };
     }
+    // Solar flares are graded M1 to M9 ("SOHO view of M9 flare").
+    if (entry && /^m\d+$/.test(entry.id) && /\b(flares?|solar|soho|sunspots?)\b/i.test(rec.title || '')) {
+      return { score: 0, basis: 'A solar flare class, not a Messier object' };
+    }
     // Lab and Earth-radar pictures that only share a word: pollen under a microscope ("castor"),
     // a radar satellite called Capella.
     var lab = /\b(microscop\w*|pollen|insar)\b/i.exec(rec.title || '');
@@ -495,7 +499,7 @@
   // Image type. Decided only from words in the title, the first sentence of the
   // description, or the 508 (accessibility) description. Otherwise "not stated".
   var CLASS_RULES = [
-    { id: 'illustration', re: /\bartist['’]?s? (?:concept|conception|impression|rendering|illustration|depiction)|\billustration\b|\billustrated\b|\bconcept art\b|\bcartoons?\b|\bcutaway\b|\brender\b|\bBlender\b|\bCGI\b|\bmission concept\b|\bconcept study\b|\bin-situ propellants?\b|\bfictional\b|\bartwork\b|\brendering\b|\banimation still\b|\bartist concept\b|\(artist|\b\d[\d,]* Earths (?:fill|fit|inside)\b/i },
+    { id: 'illustration', re: /\bartist['’]?s? (?:concept|conception|impression|rendering|illustration|depiction)|\billustration\b|\billustrated\b|\bconcept art\b|\bcartoons?\b|\bcutaway\b|\brender\b|\bBlender\b|\bCGI\b|\bmission concept\b|\bconcept study\b|\bin-situ propellants?\b|\bfictional\b|\bartwork\b|\brendering\b|\banimation still\b|\bartist concept\b|\(artist|\b\d[\d,]* Earths (?:fill|fit|inside)\b|\bEyes on (?:the )?(?:Asteroids|Solar System|Exoplanets|the Earth)\b/i },
     { id: 'simulation', re: /\bsimulat(?:ion|ed)\b|\banimation\b|\bcomputer[- ]generated\b|\bcomputer model\b|\bvisualization\b|\bvisualisation\b|\bmodel(?:ed|led)? (?:of|showing)\b/i },
     { id: 'diagram', re: /\bMoon Phases\b|\bphases of the Moon (?:for|in)\b/i },
     { id: 'diagram', re: /\bstar chart\b|\bfinder chart\b|\bsky chart\b|\bcompass and scale\b/i },
@@ -533,7 +537,7 @@
   };
 
   var EVENT_RE = /\b(?:astronauts?|press conference|news conference|briefing|ceremony|employees|engineers? (?:and|work|inspect)|technicians?|clean ?room|test stand|launch pad|liftoff|lifts off|rollout|mock-?up|the media and guests|is seen on (?:a|the) screen|on display|exhibit|audience|attendees|speaks|speaking|unveils|signing|visitors|panel discussion|town hall|award|students|interns?|workshop|employee|crew members?|spacesuit|integration and testing|vibration test|acoustic test)\b/i;
-  var HARDWARE_RE = /\b(?:technicians?|engineers?|clean ?room|test stand|launch pad|liftoff|lifts off|rollout|mock-?up|integration and testing|vibration test|thermal vacuum|acoustic test|assembly|assembled|being prepared|prepare[sd]?|shipping|unboxing|installed|installation|crane|team members|press kit|logo|mission patch|briefing|press release graphic|thumbnail|recap|boarding[- ]pass|send your name|poem|gives an overview|interview|webinar|video slate|slate image|title card|celebrating|exploring space together|b-?roll|hot fire|stowed|logos|discuss(?:es|ing)?|launch coverage|roll ?out|lift-?off|gets a test|tested (?:under|in|at)|test under)\b/i;
+  var HARDWARE_RE = /\b(?:technicians?|engineers?|clean ?room|test stand|launch pad|liftoff|lifts off|rollout|mock-?up|integration and testing|vibration test|thermal vacuum|acoustic test|assembly|assembled|being prepared|prepare[sd]?|shipping|unboxing|installed|installation|crane|team members|press kit|logo|mission patch|briefing|press release graphic|thumbnail|recap|boarding[- ]pass|send your name|poem|gives an overview|interview|webinar|video slate|slate image|title card|celebrating|exploring space together|b-?roll|hot fire|stowed|logos|discuss(?:es|ing)?|launch coverage|roll ?out|lift-?off|gets a test|tested (?:under|in|at)|test under|(?:magnetometer|instrument|spacecraft|payload) integration)\b/i;
   // NASA's own photo library is mostly pictures of people, rockets and buildings taken by agency
   // photographers. One of those counts as a sky picture only when its title or opening line
   // describes a sky scene or a view from space.
@@ -774,12 +778,15 @@
   // Different sizes or different days stay separate: they may be different processing versions.
   // Release numbers that agencies put in titles, file names and links. The same number from two
   // sources means the same picture, even when the titles are written differently.
-  var RELEASE_ID = /\b(PIA\d{5}|STScI-01[0-9A-Z]{24}|(?:heic|weic|potw|eso|noirlab|noao|opo|ann|sci|esa)\d{4,}[a-z]?|jsc\d{4}e\d{5,}|GSFC_\d{8}_[A-Za-z0-9_]+|iss\d{3}e\d{5,})\b/gi;
+  var RELEASE_ID = /\b(PIA\d{5}|SVS\d{4,5}|STScI-01[0-9A-Z]{24}|(?:heic|weic|potw|eso|noirlab|noao|opo|ann|sci|esa)\d{4,}[a-z]?|jsc\d{4}e\d{5,}|GSFC_\d{8}_[A-Za-z0-9_]+|iss\d{3}e\d{5,})\b/gi;
   function releaseIds(r) {
     var text = [r.title, r.sourceRecordId, r.originalUrl, r.sourceUrl].concat((r.otherPages || []).map(function (p) { return p.url; })).join(' ');
     var out = {}, m;
     RELEASE_ID.lastIndex = 0;
     while ((m = RELEASE_ID.exec(text))) { out[m[1].toLowerCase()] = 1; }
+    // Flickr photo numbers that Commons keeps in file names: "(55477481847)" and "(55477481847) (90° rotate)" are one photo.
+    var fl = /\((5\d{10})\)/.exec(r.title || '');
+    if (fl) { out['flickr-' + fl[1]] = 1; }
     if (r.apodDate) { out['apod-' + r.apodDate] = 1; }
     if (r.sourceId === 'apod' && r.sortDate) { out['apod-' + r.sortDate] = 1; }
     return Object.keys(out);

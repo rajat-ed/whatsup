@@ -748,6 +748,22 @@ test('microscope and radar-satellite pictures never match a star', function () {
   var mk = function (id, d) { return { sourceId: 'nasa-science', sourceRecordId: id, title: 'Resolving Mira', sortDate: d }; };
   assert.strictEqual(CORE.dedupe([mk('a', '2026-07-01'), mk('b', '2026-06-30'), mk('c', '2026-06-29'), mk('d', '2025-01-01')]).length, 2);
 });
+test('audit round: flare classes, namesakes and rotated copies', function () {
+  assert.strictEqual(CORE.relevance({ title: 'SOHO view of M9 flare.Credit: SOHO/ESA & NASA' }, CAT.BY_ID.m9).score, 0);
+  assert(CORE.relevance({ title: 'ISS075-E-104086 - View of Chile - Northern Patagonian Ice Field - Cerro Hyades' }, CAT.BY_ID.hyades).score <= 0.2);
+  assert(CORE.relevance({ title: 'Double Cluster NGC 1850' }, CAT.BY_ID.doublecluster).score <= 0.2);
+  assert(CORE.relevance({ title: 'Photo of the constellation Leo Minor produced by NOIRLab' }, CAT.BY_ID.c_leo).score <= 0.2);
+  assert(CORE.relevance({ title: 'Northern Coalsack Nebula' }, CAT.BY_ID.coalsack).score <= 0.2);
+  var out = CORE.dedupe([
+    { sourceId: 'commons', sourceRecordId: 'a', title: 'M24, the Small Sagittarius Star Cloud (55477481847)', sortDate: '2026-08-21' },
+    { sourceId: 'commons', sourceRecordId: 'b', title: 'M24, the Small Sagittarius Star Cloud (55477481847) (90° rotate)', sortDate: '2026-08-21' }]);
+  assert.strictEqual(out.length, 1);
+  assert.strictEqual(CORE.classify({ title: 'Apophis close approach watch button in Eyes on Asteroids.' }).cls, 'illustration');
+  assert.notStrictEqual(CORE.classify({ title: 'Psyche’s Magnetometer Integration' }).cls, 'observation');
+  assert.strictEqual(CORE.dedupe([
+    { sourceId: 'commons', sourceRecordId: 'a', title: 'Interplanetary Impact (SVS14611 SL9 WIDE PRINT', sortDate: '2024-07-16' },
+    { sourceId: 'commons', sourceRecordId: 'b', title: 'Interplanetary Impact (SVS14611 SL9 VERT THUMB', sortDate: '2024-07-16' }]).length, 1);
+});
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
