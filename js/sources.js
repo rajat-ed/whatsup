@@ -339,8 +339,10 @@
     if (glued && /\s/.test(glued[1])) { return glued[1].trim(); }
     var m1 = /^[\s\S]*?[.!?](?=\s|$)/.exec(txt); var first = (m1 ? m1[0] : txt).replace(/[.!?]+$/, '').trim();
     if (first.length >= 8 && first.length <= 80) { return first; }
+    // The first clause only when it reads as a name, not as an opening phrase ("During the eclipse,").
     var clause = first.split(/[,;:–—]\s/)[0].trim();
-    if (clause.length >= 8 && clause.length <= 80) { return clause; }
+    var opener = /^(?:during|from|while|when|whilst|located|in|on|at|after|before|these|this|those|as|although|because|since|here|now|with|for|over|using|seen|taken|for the|like|unlike|today|tonight|if)\b/i;
+    if (clause.length >= 8 && clause.length <= 80 && clause.split(/\s+/).length >= 3 && !opener.test(clause)) { return clause; }
     if (first.length < 8) { return null; }
     var cut = first.slice(0, 72); var sp = cut.lastIndexOf(' ');
     return (sp > 30 ? cut.slice(0, sp) : cut).replace(/[\s,;:–—-]+$/, '') + '…';
@@ -407,6 +409,12 @@
       if (apod && MONTHS[apod[2].toLowerCase()]) { apodDate = apod[1] + '-' + pad2(MONTHS[apod[2].toLowerCase()]) + '-' + pad2(+apod[3]); title = apod[4]; }
       var orig = o.original_date && o.original_date.stamp ? new Date(o.original_date.stamp * 1000).toISOString().slice(0, 10) : null;
       var caption = stripHtml(o.caption && o.caption.rendered).replace(/\s*\[…\]\s*$/, '').replace(/^(?:https?:\/\/\S+\s*)+/, '');
+      // "Labeled version", "GIF version", "Image 2": a version label, not a title.
+      var versionLabel = /^(?:(?:un)?label(?:l)?ed|annotated|gif|jpe?g|png|tiff?|full[- ]resolution|high[- ]resolution|print|cropped|original|alternate|alternative)?\s*(?:version|image|view|still|figure)?\s*\d*$/i.test(title.trim()) && title.trim().split(/\s+/).length <= 3;
+      if (versionLabel) {
+        var capT = titleFromText(caption) || titleFromText(stripHtml(o.alt_text));
+        if (capT) { title = capT + ' (' + title.trim().toLowerCase() + ')'; }
+      }
       if (looksLikeFileName(title)) {
         // Thumbnail and web-preview copies of a file that is already in the results.
         if (/[_-](thm|thumb|searchweb|small)\.(jpe?g|png|webp)$/i.test(title)) { return null; }
@@ -623,6 +631,17 @@
       return enrich(rec);
     },
 
+    // Commons often holds the same picture twice (JPEG and TIFF, or two uploads). Keep the biggest.
+    sameTitleOnce: function (recs) {
+      var best = {}, order = [];
+      recs.forEach(function (r) {
+        var k = String(r.title || '').toLowerCase().replace(/\s+/g, ' ').trim() + '|' + (r.dates && r.dates.given || '');
+        var px = (r.width || 0) * (r.height || 0);
+        if (!best[k]) { best[k] = r; order.push(k); } else if (px > (best[k].width || 0) * (best[k].height || 0)) { best[k] = r; }
+      });
+      return order.map(function (k) { return best[k]; });
+    },
+
     query: function (term, sort, raw) {
       var self = this, t0 = Date.now();
       return getJSON(this.url(term, sort, raw), { store: SESSION, maxAge: 1800000, timeout: 15000 }).then(function (r) {
@@ -653,7 +672,8 @@
         all.forEach(function (r) { ms = Math.max(ms, r.ms || 0); if (r.error) { err = r.error; kind = r.errorKind; } else { ok++; recs = recs.concat(r.records); } });
         if (!ok) { return { error: err, errorKind: kind, records: [], total: 0, ms: ms }; }
         recs = recs.filter(function (rec) { return CORE.relevance(rec, entry).score >= 0.35; });
-        return { records: CORE.dedupe(recs), total: recs.length, hasMore: false, ms: ms, partialError: err };
+        recs = self.sameTitleOnce(CORE.dedupe(recs));
+        return { records: recs, total: recs.length, hasMore: false, ms: ms, partialError: err };
       });
     }
   };

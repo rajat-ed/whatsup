@@ -187,9 +187,14 @@
      pictures of a galaxy or nebula that happens to lie inside its borders ("NGC 3949 in Ursa Major").
      Those are kept apart (inside: true) so the constellation's own results show the star pattern:
      wide-field photos, star charts and sky views. */
-  var DSO_DESIGNATION = /(?:^|[^A-Za-z0-9])(?:NGC|IC|UGC|PGC|MCG|Arp|Abell|ACO|Hickson|HCG|ESO|SDSS|2MASS|WISEA?|Mrk|Markarian|Sh ?2|LDN|LBN|vdB|Barnard|HD|HIP|HR|TOI|Kepler|WASP|GJ|Gliese|Messier|M)\s?-?\d/;
-  var DSO_WORD = /\b(?:galax(?:y|ies)|galactic|nebulae?|cluster|quasars?|supernova|remnant|deep field|black hole|exoplanets?|planetary|planet|comet|asteroid|meteorite|jets?|pulsar|magnetar|protostar|outflow|disk|bubble|pillars?|star[- ]forming|stellar nursery|dwarf|binary|variable star|transient|burst|lens(?:ing)?|triplet|quartet|quintet|sextet|supergiant|red giant|white dwarf|neutron star)\b/i;
+  var DSO_DESIGNATION = /(?:^|[^A-Za-z0-9])(?:NGC|IC|UGC|PGC|MCG|Arp|Abell|ACO|Hickson|HCG|ESO|SDSS|2MASS|WISEA?|Mrk|Markarian|Sh ?2|LDN|LBN|vdB|Barnard|HD|HIP|HR|TOI|Kepler|WASP|GJ|Gliese|Messier|M|Caldwell|TXS|PKS|3C|4C|1ES|WR|SN|GRB|PSR|FRB|XTE|RCW|Gum|Collinder|Trumpler|Westerlund|Melotte|TYC|Cyg X|Sco X|Sgr A)\s?-?\d|(?:^|[^A-Za-z0-9])[A-Z][A-Za-z]{0,5}\s?J?\d{4}[+−-]\d{2,4}/;
+  var DSO_WORD = /\b(?:galax(?:y|ies)|galactic|nebul(?:a|ae|as|ous|osity)|cluster|quasars?|blazars?|novae?|supernovae?|remnant|deep field|black hole|exoplanets?|planetary|comet|asteroid|meteorite|jets?|pulsar|magnetar|protostars?|protoplanetary|outflow|disk|bubble|pillars?|star[- ]forming|stars? form(?:ing|ation)|star factory|stellar nursery|young(?:,)? (?:sun-like )?stars?|sun-like star|globule|molecular cloud|dwarf|binary|variable star|transient|burst|lens(?:ing)?|triplet|quartet|quintet|sextet|supergiant|red giant|white dwarf|neutron star|spiral|elliptical|gamma[- ]rays?|x-rays?)\b/i;
+  // Space telescopes and research instruments: their pictures are of objects, not of the star pattern.
+  var INSTRUMENT = /\b(?:Hubble|HST|Webb|JWST|Chandra|Spitzer|Euclid|Fermi|LAT|XMM|NuSTAR|IXPE|Swift|ALMA|LOFAR|VLT|VLA|MeerKAT|Keck|Subaru|Rubin|Gemini (?:North|South)|telescope|astronomers)\b/;
   var PATTERN_WORD = /\b(?:constellations?|asterism|star (?:chart|map|pattern)s?|sky ?(?:chart|map)|night sky|all[- ]sky|stars of|rises?|rising|setting|over (?:the|a|an)|above (?:the|a|an)|skyline|horizon|landscape|time-?lapse)\b/i;
+  var LANDSCAPE = /\b(?:over (?:the|a|an)|above (?:the|a|an)|skyline|horizon|landscape|mountains? (?:and|under)|dome|hangar|camp|lake|beach|desert|time-?lapse)\b/i;
+  // "in the constellation Aquila" says where something is; it is not a picture of the constellation.
+  function dropWhere(t) { return String(t || '').replace(/\b(?:in|within|toward|towards|into|located in|lies in|found in)\s+(?:the\s+)?(?:southern\s+|northern\s+)?constellations?(?:\s+of)?/gi, ' '); }
   var memberCache = {};
   // Catalog objects that lie inside this constellation. stars: true keeps its bright stars,
   // which belong in a picture of the pattern; stars: false gives only galaxies, nebulae, clusters.
@@ -201,6 +206,12 @@
     ents.forEach(function (o) {
       if (o.con || (!stars && o.c === 'stars')) { return; }
       if (o.k === key || (entry.o || []).indexOf(o.id) >= 0) { names = names.concat([o.n], o.a || []); }
+    });
+    // "Trifid Nebula" is also just "the Trifid": add the short name when it is distinctive.
+    var own = constellationNames(entry).map(function (n) { return n.toLowerCase(); });
+    names.slice().forEach(function (n) {
+      var short = String(n || '').replace(/\s+(?:nebula|galaxy|cluster|supernova remnant)$/i, '');
+      if (short !== n && short.length >= 5 && own.indexOf(short.toLowerCase()) < 0) { names.push(short); }
     });
     memberCache[ck] = names.filter(function (n) { return n && n.length > 2; });
     return memberCache[ck];
@@ -222,22 +233,27 @@
     var objMember = firstMatch(membersOf(entry, false), title);
     var anyMember = objMember || firstMatch(membersOf(entry, true), title);
     var designation = DSO_DESIGNATION.test(title);
-    var objectTitle = designation || DSO_WORD.test(title) || !!objMember;
-    var patternTitle = PATTERN_WORD.test(title);
+    var instrument = INSTRUMENT.test(title) && !LANDSCAPE.test(title);
+    var objectTitle = designation || instrument || DSO_WORD.test(title) || !!objMember;
+    var patternTitle = PATTERN_WORD.test(dropWhere(title));
+    var firstIsObject = function () {
+      var f = dropWhere(first);
+      return (DSO_DESIGNATION.test(f) || (INSTRUMENT.test(f) && !LANDSCAPE.test(f)) || DSO_WORD.test(f)) && !PATTERN_WORD.test(f);
+    };
     var mentioned = function () { return !!named || !!firstMatch(names, kw + ' ' + desc); };
     var inside = function (what) { return { score: 0.6, basis: 'An object inside ' + entry.n + (what ? ' (' + what + ')' : ''), inside: true }; };
     var res = { score: 0, basis: 'No mention found' };
-    if (named && !designation && (!objectTitle || patternTitle)) {
-      // "Ursa Major", "The Big Dipper over Annapurna", "Orion rising": the pattern itself.
-      res = { score: 1, basis: 'Named in the title ("' + named + '")' };
+    if (named && !designation && !instrument && (!objectTitle || patternTitle)) {
+      // "Ursa Major", "The Big Dipper over Annapurna", "Orion rising": the pattern itself,
+      // unless the caption opens on a nebula or galaxy ("Ghosts in Cassiopeia": IC 63).
+      res = !patternTitle && firstIsObject() ? inside(null) : { score: 1, basis: 'Named in the title ("' + named + '")' };
     } else if (named || objectTitle || anyMember) {
       // "Orion Nebula", "Spiral Galaxy NGC 3949", "Betelgeuse": something inside it, not the pattern.
       if (mentioned()) { res = inside(anyMember); }
     } else {
-      var objFirst = (DSO_DESIGNATION.test(first) || DSO_WORD.test(first)) && !PATTERN_WORD.test(first);
       var kwName = firstMatch(names, kw), firstName = firstMatch(names, first);
       if (kwName || firstName) {
-        res = objFirst ? inside(null)
+        res = firstIsObject() ? inside(null)
           : kwName ? { score: 0.9, basis: 'Listed in the source\'s keywords ("' + kwName + '")' }
           : { score: 0.6, basis: 'Named in the first sentence ("' + firstName + '")' };
       } else if (firstMatch(names, desc)) {

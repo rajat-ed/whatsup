@@ -342,6 +342,47 @@ test('other SVG files are still skipped', function () {
   var r = SRC.byId.commons.normalize({ pageid: 2, title: 'File:Logo NASA.svg', imageinfo: [{ mime: 'image/svg+xml', width: 4000, height: 3000, url: 'x', extmetadata: { Artist: { value: 'NASA' } } }] });
   assert.strictEqual(r, null);
 });
+test('"Carina Cliffs from the Webb Space Telescope" is an object inside Carina', function () {
+  assert.strictEqual(cr('Carina Cliffs from the Webb Space Telescope', '', 'c_carina').inside, true);
+});
+test('"in the constellation Aquila" in a title says where, it is not a picture of Aquila', function () {
+  assert.strictEqual(cr('The young star WISPIT 2 in the constellation Aquila', '', 'c_aquila').inside, true);
+  assert.strictEqual(cr('Here, LOFAR looks into our Galaxy toward the constellation Aquila', '', 'c_aquila').inside, true);
+});
+test('Caldwell objects, blazars and novae are inside, not the pattern', function () {
+  assert.strictEqual(cr('Caldwell 57: Amateur Image vs. Hubble Image', 'Caldwell 57 lies in Sagittarius.', 'c_sagittarius').inside, true);
+  assert.strictEqual(cr('TXS 0128+554', 'A galaxy in Cassiopeia.', 'c_cassiopeia').inside, true);
+  assert.strictEqual(cr('Naked Eye Nova Centauri 2013', 'A nova in Centaurus.', 'c_centaurus').inside, true);
+});
+test('"A Beautiful Trifid" is the Trifid Nebula, inside Sagittarius', function () {
+  assert.strictEqual(cr('A Beautiful Trifid', 'The Trifid Nebula in Sagittarius.', 'c_sagittarius').inside, true);
+});
+test('a title that names the constellation but whose caption opens on a nebula is inside', function () {
+  assert.strictEqual(cr('Ghosts in Cassiopeia', 'These clouds of gas and dust, IC 63, glow in Cassiopeia.', 'c_cassiopeia').inside, true);
+});
+test('a sky photo over a landscape stays the pattern even with a telescope dome', function () {
+  assert.strictEqual(cr('Southern Cross over the telescope domes', '', 'c_crux').score, 1);
+});
+test('Commons keeps one copy of a picture uploaded twice', function () {
+  var C = SRC.byId.commons;
+  var out = C.sameTitleOnce([{ title: 'Ursa Minor (Annotated)', width: 100, height: 100 }, { title: 'Ursa Minor (Annotated)', width: 4000, height: 3000 }, { title: 'Other' }]);
+  assert.strictEqual(out.length, 2); assert.strictEqual(out[0].width, 4000);
+});
+test('caption titles skip opening phrases ("During the eclipse,") and keep real headings', function () {
+  var N = SRC.byId['nasa-science'];
+  var mk = function (cap, t) { return N.normalize({ id: 9, source_url: 'https://science.nasa.gov/wp-content/uploads/2026/01/abc-def-123.jpg', title: { rendered: t || 'eclipse_leo_2026-01-01.jpg' }, caption: { rendered: cap }, mime_type: 'image/jpeg', media_details: { width: 2000, height: 1500 }, date_gmt: '2026-01-01T00:00:00' }); };
+  var r1 = mk('During the eclipse, the Moon passed in front of the stars of Leo and the planet Venus shone brightly nearby in the west.');
+  assert(!/^During the eclipse$/.test(r1.title), r1.title);
+  var r2 = mk('The Little Dipper, with Polaris at the end of its handle, seen from a dark site.');
+  assert(/^The Little Dipper/.test(r2.title), r2.title);
+  var r3 = mk('From now through October, the Teapot of Sagittarius sits low in the south after sunset each clear evening for observers in the north.');
+  assert(!/^From now through October$/.test(r3.title), r3.title);
+});
+test('a version label ("Labeled version") gets the caption as its title', function () {
+  var N = SRC.byId['nasa-science'];
+  var r = N.normalize({ id: 10, source_url: 'https://science.nasa.gov/wp-content/uploads/2026/01/x.jpg', title: { rendered: 'Labeled version' }, caption: { rendered: 'The Big Dipper above the Badlands of South Dakota.' }, mime_type: 'image/jpeg', media_details: { width: 2000, height: 1500 }, date_gmt: '2026-01-01T00:00:00' });
+  assert.strictEqual(r.title, 'The Big Dipper above the Badlands of South Dakota (labeled version)');
+});
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
