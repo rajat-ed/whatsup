@@ -293,16 +293,16 @@
         '<p class="obj-d muted">Images whose text contains these words.</p>';
     } else {
       h += '<p class="kicker">' + (e.c ? '<a href="?browse=' + e.c + '">' + esc(catName(e.c)) + '</a>' : 'Catalogue designation') + '</p>';
-      h += '<h1 class="obj-name">' + esc(e.n) + '</h1>';
-      var aka = (e.a || []).filter(function (a) { return a !== e.n; });
-      if (aka.length) { h += '<p class="aka">' + aka.slice(0, 4).map(esc).join(' · ') + '</p>'; }
-      h += '<p class="obj-d">' + esc(e.d) + '</p>';
-      if (e.l) { h += '<p class="look"><span>Look for</span> ' + esc(e.l) + '</p>'; }
+      var aka = (e.a || []).filter(function (a) { return a !== e.n && a.toLowerCase().indexOf(e.n.toLowerCase()) < 0; });
+      h += '<h1 class="obj-name">' + esc(e.n) + (aka.length ? ' <span class="aka">' + aka.slice(0, 3).map(esc).join(' · ') + '</span>' : '') + '</h1>';
+      h += '<p class="obj-d">' + esc(e.d) + (e.l ? ' <span class="look"><span>Look for</span> ' + esc(e.l) + '</span>' : '') + '</p>';
+      var extra = [];
       if (e.o && e.o.length) {
-        h += '<p class="objs"><span>Objects to find here</span> ' + e.o.map(function (id) { var x = CAT.BY_ID[id]; return x ? '<a href="' + objHref(x) + '">' + esc(x.n) + '</a>' : ''; }).filter(Boolean).join(' · ') + '</p>';
+        extra.push('<span>In it</span> ' + e.o.map(function (id) { var x = CAT.BY_ID[id]; return x ? '<a href="' + objHref(x) + '">' + esc(x.n) + '</a>' : ''; }).filter(Boolean).join(' · '));
       }
       var rel = relatedLinks(e);
-      if (rel) { h += '<p class="rel"><span>See also</span> ' + rel + '</p>'; }
+      if (rel) { extra.push('<span>See also</span> ' + rel); }
+      if (extra.length) { h += '<p class="rel">' + extra.join(' <i class="sep"></i> ') + '</p>'; }
     }
     $('objHead').innerHTML = h;
   }
@@ -489,7 +489,7 @@
       '<span class="thumb"><img src="' + esc(UI.safeUrl(r.thumbUrl) || '') + '" alt="" loading="lazy" decoding="async"></span>' +
       '<span class="card-meta"><span class="card-title">' + esc(r.title) + '</span>' +
       '<span class="card-sub"><span title="' + esc(r.sortDateLabel) + '">' + esc(date) + '</span> · ' + esc(r.sourceShort) + '</span>' +
-      '<span class="card-credit"' + (r.credit ? ' title="' + esc(r.credit) + '"' : '') + '>' + (r.credit ? esc(creditShort(r.credit)) : 'No credit given') + '</span>' +
+      (r.credit ? '<span class="card-credit" title="' + esc(r.credit) + '">' + esc(creditShort(r.credit)) + '</span>' : '') +
       (badgeFor(r) ? '<span class="badges">' + badgeFor(r) + '</span>' : '') + '</span></button>';
   }
 
@@ -513,7 +513,7 @@
   function renderCount() {
     var n = S.view.length;
     var more = S.windows.length ? ' so far' : '';
-    $('count').textContent = S.entry ? (n ? n.toLocaleString('en-US') + ' image' + (n === 1 ? '' : 's') + more + (S.sort === 'latest' ? ', newest first' : '') : (S.loading || anyLoading() ? 'Searching…' : '')) : '';
+    $('count').textContent = S.entry ? (n ? n.toLocaleString('en-US') + ' image' + (n === 1 ? '' : 's') + more : (S.loading || anyLoading() ? 'Searching…' : '')) : '';
   }
 
   function renderSources() {

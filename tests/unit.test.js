@@ -181,7 +181,38 @@ test('a Webb release keeps its credit line word for word and its release day', f
   assert.strictEqual(r.sortDate, '2026-11-16');
   assert.strictEqual(r.width, 3819);
   assert(/\?w=480&h=480&fit=clip$/.test(r.thumbUrl));
-  assert(/^https:\/\/science\.nasa\.gov\/image-detail\//.test(r.sourceUrl));
+  assert(!/image-detail/.test(r.sourceUrl), 'image-detail pages answer 404');
+});
+test('NASA Science: no record links to an image-detail page (those answer 404)', function () {
+  sci.forEach(function (r) { assert(!/\/image-detail\//.test(r.sourceUrl), r.sourceUrl); });
+});
+test('NASA Science: without an article page, the link is the image file and says so', function () {
+  var r = sciId(1511804);
+  assert.strictEqual(r.sourceUrlIsFile, true);
+  assert(/^https:\/\/assets\.science\.nasa\.gov\/.+\.(jpe?g|png)$/i.test(r.sourceUrl), r.sourceUrl);
+});
+test('NASA Science: an APOD gets its article page (recorded 15 Dec 2026)', function () {
+  var list = EXTRA.science.andromeda.map(function (o) { return SCI.normalize(o); }).filter(Boolean);
+  var map = {};
+  EXTRA.scienceArticles.andromeda.forEach(function (a) { map[a.featured_media] = a.link; });
+  SCI.attachPages(list, map);
+  var r = list.filter(function (x) { return x.sourceRecordId === '1532275'; })[0];
+  assert.strictEqual(r.sourceUrl, 'https://science.nasa.gov/image-article/apod-2026-december-7-deep-andromeda/');
+  assert.strictEqual(r.sourceUrlIsFile, false);
+});
+test('NASA Science: a file name used as a title is replaced by the caption\'s first sentence', function () {
+  var r = SCI.normalize({ id: 9, title: { rendered: 'STScI-H-M16wide_1x-1920x1080-00001_print.jpg' }, caption: { rendered: '<p>The Eagle Nebula seen by Hubble in visible light. More text follows here.</p>' },
+    source_url: 'https://assets.science.nasa.gov/a.jpg', mime_type: 'image/jpeg', media_details: { width: 1920, height: 1080 } });
+  assert.strictEqual(r.title, 'The Eagle Nebula seen by Hubble in visible light');
+  var r2 = SCI.normalize({ id: 10, title: { rendered: 'STScI-01GGF8H15VZ09MET9HFBRQX4S3' }, source_url: 'https://assets.science.nasa.gov/b.jpg', mime_type: 'image/jpeg', media_details: { width: 1920, height: 1080 } });
+  assert.strictEqual(r2.title, 'Untitled image');
+  var r3 = SCI.normalize({ id: 11, title: { rendered: 'Listen to the Universe Key Art' }, source_url: 'https://assets.science.nasa.gov/c.jpg', mime_type: 'image/jpeg', media_details: { width: 1920, height: 1080 } });
+  assert.strictEqual(r3.title, 'Listen to the Universe Key Art');
+});
+test('NASA Science: a credit written in the caption is used when the credit field is empty', function () {
+  var r = SCI.normalize({ id: 12, title: { rendered: 'Pillars' }, caption: { rendered: '<p>Pillars in M16. Credit: NASA, ESA, CSA, STScI</p>' },
+    source_url: 'https://assets.science.nasa.gov/d.jpg', mime_type: 'image/jpeg', media_details: { width: 1920, height: 1080 } });
+  assert.strictEqual(r.credit, 'NASA, ESA, CSA, STScI');
 });
 test('an artist\'s concept is labelled an illustration', function () { assert.strictEqual(sciId(1511806).cls, 'illustration'); });
 test('a photo-of-the-day image is not called an illustration', function () { assert.notStrictEqual(sciId(1532275).cls, 'illustration'); });

@@ -1,12 +1,21 @@
 /*
   TEST FIXTURES ONLY. Never loaded by the site.
   Real answers recorded on 15 Dec 2026 from:
+    https://science.nasa.gov/wp-json/wp/v2/image-article?search=andromeda...
     https://science.nasa.gov/wp-json/wp/v2/media?search=andromeda...
     https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=Andromeda%20Galaxy...
   Long texts are shortened with "[...]" and unused fields are left out. media_details keeps only the fields the site reads.
 */
 var SCI = 'https://assets.science.nasa.gov/dynamicimage/assets/science/';
 module.exports = {
+  // https://science.nasa.gov/wp-json/wp/v2/image-article?search=andromeda&_fields=link,featured_media (first three, 15 Dec 2026)
+  scienceArticles: {
+    andromeda: [
+      { link: 'https://science.nasa.gov/image-article/apod-2026-december-7-deep-andromeda/', featured_media: 1532275 },
+      { link: 'https://science.nasa.gov/image-article/apod-2026-december-6-parker-sounds-of-the-solar-wind/', featured_media: 1532302 },
+      { link: 'https://science.nasa.gov/image-article/apod-2026-november-13-ngc-206-and-the-star-clouds-of-andromeda/', featured_media: 1510729 }
+    ]
+  },
   science: {
     andromeda: [
       { id: 1532275, date_gmt: '2026-12-04T20:11:39', link: 'https://science.nasa.gov/image-detail/amf-5c777ff7-892b-4a30-a5dc-d80b93bd7c38/',

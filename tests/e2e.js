@@ -37,6 +37,7 @@ function placeholder(url) {
 
 function scienceAnswer(url) {
   var q = (new URL(url).searchParams.get('search') || '').toLowerCase();
+  if (/\/image-article/.test(url)) { return { status: 200, body: JSON.stringify(/andromeda|m31/.test(q) ? EXTRA.scienceArticles.andromeda : []) }; }
   if (/orion|m42/.test(q)) { return { status: 503, body: '<html><body>Service Unavailable</body></html>', type: 'text/html' }; }
   var list = EXTRA.science.andromeda;
   if (q === 'apod:') { return { status: 200, body: JSON.stringify(list.filter(function (o) { return /^APOD:/.test(o.title.rendered); })) }; }
@@ -126,9 +127,10 @@ async function run() {
   check('cards name their source (Commons, APOD, NASA Science)', /Commons/.test(subs[0]) && /APOD/.test(subs[1]) && /NASA Science/.test(subs[2]), subs.join(' | '));
   var credits = await p.$$eval('#grid .card-credit', function (l) { return l.map(function (x) { return x.textContent; }); });
   var nCards = (await p.$$('#grid .card')).length;
-  check('every card has a credit line', credits.length === nCards && credits.length > 0, credits.length + ' of ' + nCards);
+  check('cards show a credit when the source gives one, and no placeholder text otherwise', credits.length > 0 && credits.length <= nCards && !/No credit given/.test(await p.textContent('#grid')), credits.length + ' of ' + nCards);
   check('ESA Herschel credit shown on its card', credits.some(function (c) { return /^ESA\/Herschel/.test(c); }), credits.join(' | '));
-  check('Webb credit shown without the "Image:" prefix', credits[2] && /^NASA, ESA, CSA, STScI/.test(credits[2]), credits[2]);
+  check('Webb credit shown without the "Image:" prefix', credits.some(function (c) { return /^NASA, ESA, CSA, STScI/.test(c); }), credits.join(' | '));
+  check('object header is compact: pictures start within 330px of the page top', await p.evaluate(function () { return document.querySelector('#grid .card').getBoundingClientRect().top + window.scrollY < 330; }), await p.evaluate(function () { return String(document.querySelector('#grid .card').getBoundingClientRect().top + window.scrollY); }));
   check('personal upload and old print from Commons are left out', titles.every(function (t) { return !/NGC 891|Perseus/.test(t); }), titles.join(' | '));
   check('Webb artist\'s concept is hidden (illustrations are off)', titles.indexOf('Andromeda Star Merger (Artist\'s Concept)') < 0);
   await p.screenshot({ path: path.join(__dirname, 'shots/desktop-andromeda.png') });
@@ -141,6 +143,16 @@ async function run() {
   var sinfo = await p.textContent('#vInfo');
   check('details (NASA Science): release day under its own name', /Published on NASA Science\s*16 Nov(ember)? 2026/.test(sinfo), sinfo.slice(0, 400));
   check('details (NASA Science): full credit line', /Image Processing: Alyssa Pagan \(STScI\)/.test(sinfo));
+  check('NASA Science image without an article links to the image file, never an image-detail page',
+    !(await p.$('#viewer a[href*="/image-detail/"]')) && /Open image at source/.test(await p.textContent('#viewer')));
+  await p.click('#vInfoBtn');
+  await p.keyboard.press('Escape');
+  await p.click('#grid .card[data-id="nasa-science:1532275"]');
+  await p.waitForSelector('#viewer:not([hidden])');
+  await p.click('#vInfoBtn');
+  check('APOD on NASA Science links to its article page',
+    !!(await p.$('#viewer a[href="https://science.nasa.gov/image-article/apod-2026-december-7-deep-andromeda/"]')),
+    (await p.$$eval('#viewer a', function (l) { return l.map(function (x) { return x.href; }); })).join(' | '));
   await p.click('#vInfoBtn');
   await p.keyboard.press('Escape');
   // viewer, Commons record

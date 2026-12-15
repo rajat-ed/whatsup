@@ -325,6 +325,25 @@
     });
   }
   // Plain text from a source's HTML. The text is only ever shown escaped, never as HTML.
+  // Some uploads keep their file name as the title ("STScI-H-M16wide_1x-1920x1080-00001_print.jpg").
+  function looksLikeFileName(t) {
+    t = String(t || '').trim();
+    return /\.(jpe?g|png|tiff?|gif|webp)$/i.test(t) || (!/\s/.test(t) && t.length > 14 && /[_-]/.test(t) && /\d/.test(t));
+  }
+  // A short title from the first sentence of a caption or alt text, or null if it would be too long to read as one.
+  function titleFromText(txt) {
+    txt = String(txt || '').replace(/^(Image|Photo)\s*(credit|copyright)[^.]*\.\s*/i, '').trim();
+    if (!txt) { return null; }
+    var m1 = /^[\s\S]*?[.!?](?=\s|$)/.exec(txt); var first = (m1 ? m1[0] : txt).replace(/[.!?]+$/, '').trim();
+    if (first.length >= 8 && first.length <= 80) { return first; }
+    var clause = first.split(/[,;:–—]\s/)[0].trim();
+    return clause.length >= 8 && clause.length <= 80 ? clause : null;
+  }
+  function creditFromText(txt) {
+    var m = /\b(?:Image\s+)?Credits?(?:\s*(?:&|and)\s*Copyright)?\s*:\s*([^\n]{3,200}?)(?:\s*$|\s{2,}|\.\s)/i.exec(String(txt || ''));
+    return m ? m[1].trim() : null;
+  }
+
   function stripHtml(h) {
     return decodeEntities(String(h || '')
       .replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
@@ -381,7 +400,9 @@
       var apodDate = null;
       if (apod && MONTHS[apod[2].toLowerCase()]) { apodDate = apod[1] + '-' + pad2(MONTHS[apod[2].toLowerCase()]) + '-' + pad2(+apod[3]); title = apod[4]; }
       var orig = o.original_date && o.original_date.stamp ? new Date(o.original_date.stamp * 1000).toISOString().slice(0, 10) : null;
-      var credit = stripHtml(o.credits || (md && md.credits) || '') || null;
+      var caption = stripHtml(o.caption && o.caption.rendered).replace(/\s*\[…\]\s*$/, '');
+      if (looksLikeFileName(title)) { title = titleFromText(caption) || titleFromText(stripHtml(o.alt_text)) || 'Untitled image'; }
+      var credit = stripHtml(o.credits || (md && md.credits) || '') || creditFromText(caption) || null;
       var dateRows = [];
       if (apodDate) { dateRows.push({ label: 'Featured on APOD', value: apodDate }); }
       dateRows.push({ label: 'Published on NASA Science', value: published });
@@ -392,7 +413,10 @@
         sourceId: this.id, sourceName: apodDate ? 'Astronomy Picture of the Day, on NASA Science' : this.name,
         sourceShort: apodDate ? 'APOD' : this.short, sourceTier: apodDate ? 2 : this.tier,
         sourceRecordId: String(o.id),
-        sourceUrl: o.link && /^https:\/\/science\.nasa\.gov\//.test(o.link) ? o.link : base,
+        // The media item's own "link" (an image-detail page) answers 404 on science.nasa.gov, so it is never used.
+        // The article page is added by attachPages() when one is found; until then the link is the image file.
+        sourceUrl: base,
+        sourceUrlIsFile: true,
         title: title,
         description: stripHtml(o.caption && o.caption.rendered).replace(/\s*\[…\]\s*$/, '…'),
         description508: stripHtml(o.alt_text),
@@ -425,18 +449,42 @@
       return enrich(rec);
     },
 
+    // Image articles (the pages that show one picture with its text, such as every APOD) name their
+    // picture in "featured_media". Returns { mediaId: articleUrl }. A failure here only costs the links.
+    articles: function (term) {
+      var url = 'https://science.nasa.gov/wp-json/wp/v2/image-article?search=' + encodeURIComponent(term) + '&orderby=date&order=desc&per_page=100&_fields=link,featured_media';
+      return getJSON(url, { store: SESSION, maxAge: 1800000, timeout: 15000 }).then(function (r) {
+        var map = {};
+        if (r.ok && Array.isArray(r.data)) {
+          r.data.forEach(function (a) {
+            if (a && a.featured_media && typeof a.link === 'string' && /^https:\/\/science\.nasa\.gov\/image-article\/[a-z0-9\/-]+\/?$/i.test(a.link)) { map[a.featured_media] = a.link; }
+          });
+        }
+        return map;
+      }, function () { return {}; });
+    },
+
+    attachPages: function (records, map) {
+      records.forEach(function (rec) {
+        var link = map[rec.sourceRecordId];
+        if (link) { rec.sourceUrl = link; rec.sourceUrlIsFile = false; }
+      });
+      return records;
+    },
+
     page: function (term, pageNo) {
       var self = this;
       var url = this.api + '?search=' + encodeURIComponent(term) + '&media_type=image&orderby=date&order=desc&per_page=50&page=' + (pageNo || 1) + '&_fields=' + this.fields;
       var t0 = Date.now();
-      return getJSON(url, { store: SESSION, maxAge: 1800000, timeout: 15000 }).then(function (r) {
+      return Promise.all([getJSON(url, { store: SESSION, maxAge: 1800000, timeout: 15000 }), this.articles(term)]).then(function (both) {
+        var r = both[0], pages = both[1];
         if (!r.ok) {
           // WordPress answers 400 when asked for a page past the end: that is "no more", not a failure.
           if (r.status === 400 && pageNo > 1) { return { records: [], total: 0, ms: Date.now() - t0 }; }
           return { error: errorText(r, self.name), errorKind: r.kind, records: [], ms: Date.now() - t0 };
         }
         if (!Array.isArray(r.data)) { return { error: errorText({ kind: 'parse' }, self.name), records: [], ms: Date.now() - t0 }; }
-        return { records: r.data.map(function (o) { return self.normalize(o); }).filter(Boolean), raw: r.data.length, ms: Date.now() - t0, cached: !!r.cached };
+        return { records: self.attachPages(r.data.map(function (o) { return self.normalize(o); }).filter(Boolean), pages), raw: r.data.length, ms: Date.now() - t0, cached: !!r.cached };
       });
     },
 
@@ -457,9 +505,10 @@
     recent: function (n) {
       var self = this;
       var url = this.api + '?search=' + encodeURIComponent('APOD:') + '&media_type=image&orderby=date&order=desc&per_page=' + (n || 12) + '&_fields=' + this.fields;
-      return getJSON(url, { store: SESSION, maxAge: 1800000, timeout: 15000 }).then(function (r) {
+      return Promise.all([getJSON(url, { store: SESSION, maxAge: 1800000, timeout: 15000 }), this.articles('APOD:')]).then(function (both) {
+        var r = both[0];
         if (!r.ok || !Array.isArray(r.data)) { return { error: errorText(r.ok ? { kind: 'parse' } : r, self.name), records: [] }; }
-        return { records: r.data.map(function (o) { return self.normalize(o); }).filter(function (x) { return x && x.apodDate; }) };
+        return { records: self.attachPages(r.data.map(function (o) { return self.normalize(o); }).filter(function (x) { return x && x.apodDate; }), both[1]) };
       });
     }
   };

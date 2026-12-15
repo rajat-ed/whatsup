@@ -130,6 +130,13 @@ They check search, the chooser, autocomplete, the viewer (zoom, pan, details, Es
 filters and the address, sorting, automatic loading of older years, the nothing-found page,
 the browse and index pages, and a 375-pixel phone screen with the filter drawer and viewer.
 
+A third check asks the real sources for a few objects and opens every source-page link the site
+would show. It needs the internet, so it is not part of the normal run:
+
+```
+node tests/links.live.js
+```
+
 ## The engineering brief and this site
 
 The longer brief (v2) describes a server version with Next.js, Postgres, Redis and Docker.
