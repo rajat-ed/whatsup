@@ -576,6 +576,7 @@ test('planets: labelled images, trip charts and comparisons rank below pictures 
   assert.strictEqual(rr("First Tests for the VERITAS' Venus Interferometric Synthetic Aperture Radar", '', 'venus').score, 0.6);
   assert.strictEqual(rr('Neptune and its line of orbit are shown in the telescope’s view', '', 'neptune').score, 0.6);
   assert.strictEqual(CORE.classify({ title: 'BepiColombo cartoon selfie from close Venus flyby ESA244324', description: '' }).cls, 'illustration');
+  assert.strictEqual(rr('Push into JWST to Saturn and Titan', '', 'saturn').score, 0.6);
   assert.strictEqual(rr('VERITAS Mission Uses Iceland as Venus Stand-in', '', 'venus').score, 0.6);
   var sorted = CORE.sortRecords([{ title: 'old photo', sortDate: '2020-01-01', relevance: 1 }, { title: 'new diagram', sortDate: '2026-01-01', relevance: 0.6 }], 'latest', 2026);
   assert.strictEqual(sorted[0].title, 'old photo');
