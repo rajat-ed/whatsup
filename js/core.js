@@ -231,7 +231,7 @@
   var RAW_FRAME_RES = { score: 0.6, basis: 'Rover camera frame: a close-up of the ground, kept with the weaker matches' };
   // Graphics about a planet that use a photo as a backdrop: labelled versions, trip charts,
   // size comparisons, mission overviews and collages. Kept, but with the weaker matches.
-  var PLANET_GRAPHIC_RE = /\b(?:label(?:l)?ed (?:image|map|version)|annotated|journey to|trajectory|road ?map to|comparison|comparing \w+ (?:to|with)|size of|the largest planet|missions? and science|missions? to|collage|montage of missions|fact ?sheet|by the numbers)\b/i;
+  var PLANET_GRAPHIC_RE = /\b(?:label(?:l)?ed|large labels|annotated|maps?|definition|gallery|stand-?in|journey to|trajectory|road ?map to|comparison|comparing \w+ (?:to|with)|size of|the largest planet|missions? and science|missions? to|collage|montage of missions|fact ?sheet|by the numbers)\b/i;
   var PLANET_GRAPHIC_RES = { score: 0.6, basis: 'A graphic built around a picture of the planet, kept with the weaker matches' };
   function planetCap(rec, entry) {
     if (entry.c !== 'planets') { return null; }
@@ -692,7 +692,15 @@
       arr.sort(function (a, b) { return b._score - a._score; });
     } else if (mode === 'source') {
       arr.sort(function (a, b) { return a.sourceName.localeCompare(b.sourceName) || byDate(-1)(a, b); });
-    } else { arr.sort(byDate(-1)); }
+    } else {
+      // Newest first, but pictures named in the title or keywords come before the weaker matches,
+      // so a recent diagram that only mentions the object never tops the page.
+      var newest = byDate(-1);
+      arr.sort(function (a, b) {
+        var ta = (a.relevance == null || a.relevance >= 0.9) ? 0 : 1, tb = (b.relevance == null || b.relevance >= 0.9) ? 0 : 1;
+        return ta - tb || newest(a, b);
+      });
+    }
     return arr;
   }
 

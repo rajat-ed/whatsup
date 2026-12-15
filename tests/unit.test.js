@@ -128,7 +128,7 @@ var mixed = [
   { id: 'd', sortDate: '2024-05-01', width: 900, height: 900, relevance: 0.9, sourceName: 'C' }
 ];
 function ids(l) { return l.map(function (r) { return r.id; }).join(''); }
-test('newest first; same day breaks by size; undated last', function () { assert.strictEqual(ids(CORE.sortRecords(mixed, 'latest', 2026)), 'dcab'); });
+test('newest first among strong matches, then weaker ones; same day breaks by size; undated last', function () { assert.strictEqual(ids(CORE.sortRecords(mixed, 'latest', 2026)), 'dabc'); });
 test('oldest first still puts undated last', function () { assert.strictEqual(ids(CORE.sortRecords(mixed, 'oldest', 2026)), 'adcb'); });
 test('largest image first', function () { assert.strictEqual(ids(CORE.sortRecords(mixed, 'resolution', 2026)), 'bdca'); });
 test('composite weights add up to 1', function () {
@@ -571,6 +571,10 @@ test('planets: labelled images, trip charts and comparisons rank below pictures 
     var id = /Mars/.test(t) ? 'mars' : 'jupiter';
     assert.strictEqual(rr(t, '', id).score, 0.6, t);
   });
+  ['Saturn-map (large labels)', 'Saturn, its Rings, and Moons (Labelled)'].forEach(function (t) { assert.strictEqual(rr(t, '', 'saturn').score, 0.6, t); });
+  assert.strictEqual(rr('VERITAS Mission Uses Iceland as Venus Stand-in', '', 'venus').score, 0.6);
+  var sorted = CORE.sortRecords([{ title: 'old photo', sortDate: '2020-01-01', relevance: 1 }, { title: 'new diagram', sortDate: '2026-01-01', relevance: 0.6 }], 'latest', 2026);
+  assert.strictEqual(sorted[0].title, 'old photo');
   assert.strictEqual(rr('Jupiter Showcases Auroras, Hazes (NIRCam Closeup)', '', 'jupiter').score, 1);
   assert.strictEqual(rr('Portrait of Jupiter from Cassini', '', 'jupiter').score, 1);
 });
