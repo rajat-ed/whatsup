@@ -80,14 +80,16 @@
   add('iapetus', 'Iapetus', 'moons', 'Saturn VIII', 'Two-toned moon of Saturn.', 'One side dark, one side bright, and a ridge along its equator.');
   add('rhea', 'Rhea', 'moons', 'Saturn V', 'Saturn\'s second-largest moon.', 'Bright wispy cliffs and old craters.');
   add('dione', 'Dione', 'moons', 'Saturn IV', 'Icy moon of Saturn.', 'Bright ice cliffs and views with Saturn\'s rings behind it.');
-  add('hyperion', 'Hyperion', 'moons', 'Saturn VII', 'Spongy-looking, tumbling moon of Saturn.', 'Deep, sharp-edged craters that look like a sponge.');
+  add('hyperion', 'Hyperion', 'moons', 'Saturn VII', 'Spongy-looking, tumbling moon of Saturn.', 'Deep, sharp-edged craters that look like a sponge.',
+    { x: ['Landsat', 'EO-1', 'Earth Observing'] });
   add('miranda', 'Miranda', 'moons', 'Uranus V', 'Small moon of Uranus with a patchwork surface.', 'Verona Rupes, one of the tallest cliffs in the solar system.');
-  add('triton', 'Triton', 'moons', 'Neptune I', 'Neptune\'s largest moon, orbiting backwards.', 'Pink nitrogen ice and dark streaks from geysers, seen by Voyager 2.');
+  add('triton', 'Triton', 'moons', 'Neptune I', 'Neptune\'s largest moon, orbiting backwards.', 'Pink nitrogen ice and dark streaks from geysers, seen by Voyager 2.',
+    { x: ['buoy', 'bouy', 'El Nino', 'El Niño', 'Pacific Ocean'] });
   add('charon', 'Charon', 'moons', 'Pluto I', 'Pluto\'s largest moon.', 'The reddish polar cap nicknamed Mordor Macula.');
 
   /* ---------- Sun and stars ---------- */
   add('sun', 'Sun', 'stars', 'the Sun|Sol', 'Our star, observed every day by solar observatories.', 'Sunspots, solar flares, prominences, and coronal loops in ultraviolet.',
-    { q: ['Sun', 'solar flare', 'solar prominence'], x: ['sunrise', 'sunset', 'sunshade', 'sunshield', 'Sun-Earth Day'] });
+    { q: ['Sun', 'solar flare', 'solar prominence'], x: ['sunrise', 'sunset', 'sunshade', 'sunshield', 'Sun-Earth Day', 'noctilucent'] });
   add('sirius', 'Sirius', 'stars', 'Alpha Canis Majoris|Dog Star|Sirius A', 'Brightest star in the night sky, with a white-dwarf companion.', 'Sirius B, the faint white dwarf beside the bright star.', { k: 'canismajor' });
   add('betelgeuse', 'Betelgeuse', 'stars', 'Alpha Orionis', 'Red supergiant in Orion that dimmed sharply in 2019–2020.', 'The red glow of a dying giant star and the dust it sheds.', { k: 'orion' });
   add('rigel', 'Rigel', 'stars', 'Beta Orionis', 'Blue supergiant marking Orion\'s foot.', 'Nearby reflection nebulae such as the Witch Head Nebula.', { k: 'orion' });
@@ -95,27 +97,30 @@
     { k: 'centaurus', see: ['proximab'] });
   add('alphacen', 'Alpha Centauri', 'stars', 'Rigil Kentaurus|Alpha Centauri A|Alpha Centauri B', 'Closest star system to the Sun, a pair of Sun-like stars.', 'The two bright stars close together.', { k: 'centaurus' });
   add('polaris', 'Polaris', 'stars', 'North Star|Alpha Ursae Minoris|Pole Star', 'The North Star, almost directly above Earth\'s North Pole.', 'Star-trail photos that circle around it.', { k: 'ursaminor' });
-  add('vega', 'Vega', 'stars', 'Alpha Lyrae', 'Bright blue-white star with a dusty disk around it.', 'The smooth debris disk seen in infrared.', { k: 'lyra' });
-  add('antares', 'Antares', 'stars', 'Alpha Scorpii', 'Red supergiant at the heart of Scorpius.', 'Colourful clouds of the Rho Ophiuchi region beside it.', { k: 'scorpius' });
+  add('vega', 'Vega', 'stars', 'Alpha Lyrae', 'Bright blue-white star with a dusty disk around it.', 'The smooth debris disk seen in infrared.', { k: 'lyra', x: ['Vega Island', 'Collado-Vega', 'Collado', 'Vega rocket', 'Vega launcher', 'Vega-C', 'VV0', 'Entrevista', 'Presentación'] });
+  add('antares', 'Antares', 'stars', 'Alpha Scorpii', 'Red supergiant at the heart of Scorpius.', 'Colourful clouds of the Rho Ophiuchi region beside it.', { k: 'scorpius', x: ['Antares rocket', 'Antares launch', 'Orbital Sciences', 'Orbital ATK', 'Northrop Grumman', 'Wallops', 'Cygnus', 'Mid-Atlantic Regional Spaceport', 'launch'] });
   add('aldebaran', 'Aldebaran', 'stars', 'Alpha Tauri', 'Orange giant star, the eye of Taurus.', 'Its place in front of the Hyades cluster.', { k: 'taurus' });
   add('fomalhaut', 'Fomalhaut', 'stars', 'Alpha Piscis Austrini', 'Young star with a wide dusty ring.', 'The dust belts imaged by Hubble and Webb.');
   add('etacar', 'Eta Carinae', 'stars', 'Eta Car|η Carinae', 'Massive, unstable star system that erupted in the 1840s.', 'The Homunculus Nebula, two lobes of gas thrown out by the eruption.', { k: 'carina' });
   add('wr124', 'WR 124', 'stars', 'Wolf-Rayet 124|Wolf–Rayet 124', 'Rare, massive Wolf-Rayet star shedding its outer layers.', 'The clumpy halo of gas and dust in Webb\'s image.', { k: 'sagitta' });
   add('earendel', 'Earendel', 'stars', 'WHL0137-LS', 'Most distant single star ever seen, magnified by a galaxy cluster.', 'A dot along the stretched "Sunrise Arc" galaxy.');
-  add('mira', 'Mira', 'stars', 'Omicron Ceti', 'Pulsing red giant that leaves a comet-like tail.', 'The long tail seen in ultraviolet by GALEX.');
+  add('mira', 'Mira', 'stars', 'Omicron Ceti', 'Pulsing red giant that leaves a comet-like tail.', 'The long tail seen in ultraviolet by GALEX.', { x: ['Mira este', 'canal de YouTube', 'en español', 'Créditos'] });
 
   /* ---------- Asteroids and small bodies ---------- */
   add('vesta', 'Vesta', 'small', '4 Vesta', 'Second-largest object in the asteroid belt, visited by Dawn.', 'Rheasilvia, a giant impact basin at the south pole with a central peak.');
   add('bennu', 'Bennu', 'small', '101955 Bennu', 'Rubble-pile asteroid sampled by OSIRIS-REx in 2020.', 'Boulders everywhere and the sample site Nightingale.');
   add('ryugu', 'Ryugu', 'small', '162173 Ryugu', 'Diamond-shaped asteroid sampled by Japan\'s Hayabusa2.', 'The spinning-top shape and the ridge around its equator.');
   add('itokawa', 'Itokawa', 'small', '25143 Itokawa', 'Peanut-shaped asteroid visited by Hayabusa.', 'Smooth areas beside rough, boulder-covered ground.');
-  add('eros', 'Eros', 'small', '433 Eros', 'Near-Earth asteroid where NEAR Shoemaker landed in 2001.', 'The saddle-shaped crater Himeros.');
+  add('eros', 'Eros', 'small', '433 Eros', 'Near-Earth asteroid where NEAR Shoemaker landed in 2001.', 'The saddle-shaped crater Himeros.',
+    { x: ['Cupid', 'Amor', 'Psyche', 'painting', 'sculpture', 'statue', 'mythology', 'Inventarnummer'] });
   add('dimorphos', 'Dimorphos', 'small', 'Didymos B', 'Small moon of Didymos that the DART spacecraft hit in 2022.', 'The debris trail after the impact, seen by Hubble.', { see: ['didymos'] });
   add('didymos', 'Didymos', 'small', '65803 Didymos', 'Near-Earth asteroid with a small moon, Dimorphos.', 'DART\'s last images before impact.');
-  add('psyche', 'Psyche', 'small', '16 Psyche', 'Metal-rich asteroid being visited by the Psyche spacecraft.', 'Until arrival in 2029 most pictures are illustrations.');
+  add('psyche', 'Psyche', 'small', '16 Psyche', 'Metal-rich asteroid being visited by the Psyche spacecraft.', 'Until arrival in 2029 most pictures are illustrations.',
+    { x: ['butterfly', 'Cupid', 'Amor', 'Jupiter and the Gods', 'Inventarnummer', 'painting', 'sculpture', 'statue', 'mythology', 'Eros and Psyche'] });
   add('apophis', 'Apophis', 'small', '99942 Apophis', 'Near-Earth asteroid that passes very close to Earth in 2029.', 'Radar images and illustrations of its 2029 flyby.');
   add('arrokoth', 'Arrokoth', 'small', '486958 Arrokoth|Ultima Thule|2014 MU69', 'Two-lobed Kuiper Belt object visited by New Horizons in 2019.', 'The two flattened lobes joined at a narrow neck.');
-  add('ida', 'Ida', 'small', '243 Ida|Dactyl', 'Asteroid with a tiny moon, Dactyl, found by Galileo.', 'Dactyl, the small moon beside it.');
+  add('ida', 'Ida', 'small', '243 Ida|Dactyl', 'Asteroid with a tiny moon, Dactyl, found by Galileo.', 'Dactyl, the small moon beside it.',
+    { x: ['Hurricane', 'Tropical Storm', 'storm', 'Louisiana', 'Gulf Coast', 'TRMM', 'New Orleans', 'flood', 'rainfall'] });
   add('lutetia', 'Lutetia', 'small', '21 Lutetia', 'Large asteroid photographed by ESA\'s Rosetta.', 'Crater-covered surface and landslides.');
 
   /* ---------- Comets ---------- */

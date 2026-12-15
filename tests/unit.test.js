@@ -426,5 +426,56 @@ test('volume layers and briefings are not pictures of the planet', function () {
   assert.strictEqual(CORE.classify({ title: 'Earth Science Overview Oct 2018 Briefing', description: '' }).cls, 'event');
 });
 
+console.log('Name clashes and look-alike names');
+test('missions and instruments that borrow a name are not the object', function () {
+  assert(rr('NASA’s Europa Clipper Captures Earth in Infrared During Flyby', 'The spacecraft, on its way to Jupiter’s moon Europa, imaged Earth.', 'europa').score < 0.9);
+  assert.strictEqual(rr('Europa’s Stunning Surface', '', 'europa').score, 1);
+  assert(rr('A high-tech representation of Hyperion data', '', 'hyperion').score < 0.5);
+  assert(rr('This animation shows a rotating Earth, with a zoom in to the TAO-TRITON buoy array', '', 'triton').score < 0.5);
+  assert(rr('CERES Ocean Validation Experiment (CRAVE Legacy Site)', '', 'ceres').score < 0.5);
+  assert.strictEqual(rr('Ceres bright spots', '', 'ceres').score, 1);
+  assert(rr('Antares Launch 09-18-13', '', 'antares').score < 0.5);
+  assert(rr('Vega Island Frozen in Fright', '', 'vega').score < 0.5);
+  assert(rr('Hurricane Ida off the Louisiana coast', '', 'ida').score < 0.5);
+  assert.strictEqual(rr('Ida and Dactyl: Asteroid and Moon', '', 'ida').score, 1);
+  assert(rr('Amor und Psyche, Inventarnummer F-241,12', '', 'psyche').score < 0.5);
+  assert(rr('Noctilucent clouds are illuminated by sunlight just after the Sun has set below', '', 'sun').score < 0.5);
+});
+test('"Southern Ring Nebula" is not the Ring Nebula, and an M8.4 flare is not M8', function () {
+  assert.strictEqual(rr('NGC 3132: The Southern Ring Nebula', '', 'm57').score, 0);
+  assert.strictEqual(rr('NGC 3132: The Southern Ring Nebula', '', 'southernring').score, 1);
+  assert.strictEqual(rr('M57: The Ring Nebula', '', 'm57').score, 1);
+  assert.strictEqual(rr('Active Region 14114 launches an M8.4 flare', '', 'm8').score, 0);
+  assert.strictEqual(rr('The Hercules Cluster of Galaxies', '', 'm13').score, 0);
+  assert.strictEqual(rr('Roman Carina Little Jewel Box Close-Up', '', 'jewelbox').score, 0);
+});
+test('a caption mention under another object\'s title is a landmark', function () {
+  assert.strictEqual(rr('IC 2118: The Witch Head Nebula', 'The Witch Head Nebula lies near bright Rigel.', 'rigel').score, 0.4);
+  assert.strictEqual(rr('Haumea of the Outer Solar System', 'Eris and Haumea are dwarf planets.', 'eris').score, 0.4);
+  assert.strictEqual(rr('Rigel and Witch Head Nebula', '', 'rigel').score, 1);
+});
+test('group pictures of the planets are about none of them', function () {
+  assert.strictEqual(rr('The 8 planets plus Pluto with planetary axis tilt', '', 'pluto').score, 0.6);
+  assert.strictEqual(rr('Pluto and Charon', '', 'pluto').score, 1);
+});
+test('EHT titles count as the M87 black hole', function () {
+  assert.strictEqual(rr('EHT-image-of-M87-black-hole', '', 'm87bh').score, 1);
+  assert.strictEqual(rr('A Jet from Galaxy M87', '', 'm87bh').score, 0);
+});
+test('promos, thumbnails and B-roll are not pictures of the object', function () {
+  ['Boarding-pass-Send your name to Titan on Dragonfly', '2026 Observe the Moon Recap Square Thumbnail', 'Antares Roll Out B-roll', 'Moon-poem-Yanay-Miranda'].forEach(function (t) {
+    assert.strictEqual(CORE.classify({ title: t, description: '' }).cls, 'event', t);
+  });
+});
+test('mobile and desktop wallpaper crops collapse into one picture', function () {
+  var out = CORE.dedupe([
+    { sourceId: 'nasa-science', sourceRecordId: '1', title: 'TESS’s Window to the Milky Way' },
+    { sourceId: 'nasa-science', sourceRecordId: '2', title: 'TESS’s Window to the Milky Way – Mobile Wallpaper' },
+    { sourceId: 'nasa-science', sourceRecordId: '3', title: 'A flower from WISE – Desktop Wallpaper' },
+    { sourceId: 'nasa-science', sourceRecordId: '4', title: 'A flower from WISE – Mobile Wallpaper' }
+  ]);
+  assert.strictEqual(out.length, 2);
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

@@ -32,7 +32,7 @@
   function termRegex(term) {
     var t = stripAccents(term).trim();
     var m = /^(?:m|messier)\s*(\d{1,3})(\*?)$/i.exec(t);
-    if (m) { return new RegExp('(?:^|[^A-Za-z0-9])(?:M\\s?' + m[1] + '|Messier\\s' + m[1] + ')' + (m[2] ? '\\*' : '(?![0-9*])'), ''); }
+    if (m) { return new RegExp('(?:^|[^A-Za-z0-9])(?:M\\s?' + m[1] + '|Messier\\s' + m[1] + ')' + (m[2] ? '\\*' : '(?![0-9*]|[.\\-–]\\d)'), ''); } // never "M8.4 flare" or "M2-9"
     var n = /^(ngc|ic)\s*(\d+)$/i.exec(t);
     if (n) { return new RegExp('(?:^|[^A-Za-z0-9])' + n[1] + '\\s?' + n[2] + '(?![0-9])', 'i'); }
     var parts = t.split(/\s+/).map(escRe).join('[\\s\\-–]+');
@@ -161,9 +161,44 @@
   // Phrases that use a body as a yardstick or a viewpoint, not as the subject of the picture.
   var YARDSTICK = {
     earth: /\b(?:(?:light-?years?|miles|kilometers|kilometres|km|away|far|distance) (?:away )?from Earth|from Earth|(?:to|toward|towards|than|like|near|around|orbiting|beyond|from) (?:the )?Earth|Earth[- ](?:like|sized?|mass(?:es)?|based|bound|facing|orbit(?:ing)?|analog|twin|observ\w*|time|days?|years?)|near-Earth|Earth['’]s (?:moon|orbit|sky|atmosphere above)|on Earth|of Earth['’]s (?:mass|size)|Earth (?:masses|radii)|Sun-Earth|Earth-Moon)\b/gi,
-    sun: /\b(?:Sun-like|like (?:our|the) Sun|than (?:our|the) Sun|(?:our|the) Sun['’]s (?:mass|size)|solar masses?|times (?:the|our) (?:mass|size) of (?:the|our) Sun|from the Sun|around the Sun|orbits? (?:the|our) Sun|(?:with|near) a glowing Sun)\b/gi,
+    sun: /\b(?:Sun-like|like (?:our|the) Sun|than (?:our|the) Sun|(?:our|the) Sun['’]s (?:mass|size)|solar masses?|times (?:the|our) (?:mass|size) of (?:the|our) Sun|from the Sun|around the Sun|orbits? (?:the|our) Sun|(?:with|near) a glowing Sun|(?:after|before|as|once) (?:the|our) Sun (?:has )?(?:set|sets|rose|rises|risen)|(?:the|our) Sun has (?:set|risen))\b/gi,
+    polaris: /\bSouth (?:Pole Star|celestial pole)\b/gi,
     moon: /\b(?:moons? of (?:Jupiter|Saturn|Uranus|Neptune|Mars|Pluto)|(?:Jupiter|Saturn|Uranus|Neptune|Mars|Pluto)['’]s (?:\w+ )?moons?|(?:icy|small|tiny|inner|outer|ocean) moons?)\b/gi,
+    // Missions, instruments and Earth-science projects that borrow a moon's name.
+    europa: /\bEuropa Clipper\b/gi,
+    hyperion: /\b(?:EO-1(?:\/| )Hyperion|Hyperion (?:imag(?:er|ing)|instrument|data(?:set)?|sensor|spectrometer)|EO-1)\b/gi,
+    triton: /\bTAO-?TRITON\b/gi,
+    // Other objects with the same nickname.
+    m13: /\b(?:Hercules (?:Galaxy )?Cluster of Galaxies|Hercules Galaxy Cluster|Abell 2151)\b/gi,
+    jewelbox: /\b(?:Little Jewel Box|(?:a )?Stellar Jewel Box|Jewel Box Sun|NGC ?290|NGC ?3293)\b/gi,
+    // NASA's CERES instrument and its COVE ocean site measure Earth's energy budget.
+    ceres: /\bCERES\b|\bCOVE\b|\bClouds and (?:the )?Earth['’]s Radiant Energy System\b/g,
+    psyche: /\b(?:NASA['’]s )?Psyche(?:['’]s)? (?:spacecraft|mission|team|probe|imagers?|launch)\b/gi,
+    titan: /\b(?:Titan (?:rocket|II|III|IV|booster)|Gemini-Titan|Titan-Centaur)\b/gi,
     jupiter: /\b(?:Jupiter[- ](?:like|sized?|mass(?:es)?)|(?:times|than) (?:the mass of )?Jupiter|hot Jupiters?|Jupiter masses)\b/gi
+  };
+  // Names of other catalogue objects that contain this object's name as a part ("Southern Ring Nebula").
+  var longerCache = {};
+  function longerNames(entry) {
+    if (longerCache[entry.id]) { return longerCache[entry.id]; }
+    var own = matchTerms(entry).map(function (t) { return termRegex(t); }), out = [];
+    ((CAT && CAT.ENTRIES) || []).forEach(function (o) {
+      if (o.id === entry.id || o.con) { return; }
+      [o.n].concat(o.a || []).forEach(function (name) {
+        if (!name || name.length < 6) { return; }
+        var mine = matchTerms(entry).some(function (t) { return normKey(t) === normKey(name); });
+        if (!mine && own.some(function (re) { return re.test(name); })) {
+          out.push(new RegExp(termRegex(name).source, 'gi'));
+        }
+      });
+    });
+    longerCache[entry.id] = out;
+    return out;
+  }
+  // Titles that name an object without its catalogue name: "EHT image of the M87 black hole" is M87*.
+  var TITLE_SAYS = {
+    m87bh: /(?:Event Horizon Telescope|\bEHT\b)[^.]*\bM ?87\b|\bM ?87\b[^.]*(?:Event Horizon Telescope|\bEHT\b|black hole|shadow|polari[sz]ed)/i,
+    sgra: /(?:Event Horizon Telescope|\bEHT\b)[^.]*(?:Sgr|Sagittarius) ?A|Milky Way['’]s (?:central |supermassive )?black hole/i
   };
   function relevance(rec, entry) {
     if (entry.con) { return constellationRelevance(rec, entry); }
@@ -171,7 +206,9 @@
     var kw = (rec.keywords || []).join(' | ');
     var desc = rec.description || '';
     var yard = YARDSTICK[entry.id];
-    if (yard) { title = title.replace(yard, ' '); desc = desc.replace(yard, ' '); }
+    if (yard) { title = title.replace(yard, ' '); desc = desc.replace(yard, ' '); kw = kw.replace(yard, ' '); }
+    // "Southern Ring Nebula" is another object, not the Ring Nebula.
+    longerNames(entry).forEach(function (re) { title = title.replace(re, ' '); desc = desc.replace(re, ' '); kw = kw.replace(re, ' '); });
     var early = desc.slice(0, 320);
     var terms = matchTerms(entry);
     if (entry.freeText) {
@@ -183,17 +220,31 @@
       return { score: 0.15, basis: 'Weak text match' };
     }
     var res = { score: 0, basis: 'No mention found' };
+    if (TITLE_SAYS[entry.id] && TITLE_SAYS[entry.id].test(title)) { return excluded(rec, entry, { score: 1, basis: 'The title describes ' + entry.n }); }
     for (var i = 0; i < terms.length; i++) {
       var re = termRegex(terms[i]);
       if (re.test(title)) {
         // "Six infrared views of Saturn's moon Titan": about the moon, not the planet.
         var possessive = new RegExp(re.source + "['’]s\\s+(?:\\w+\\s+){0,2}(?:moons?|rings? (?:moon|particle))\\b", re.flags);
         if (possessive.test(title)) { return excluded(rec, entry, { score: 0.6, basis: 'About one of ' + entry.n + '\'s moons' }); }
+        // Group pictures of the planets ("The 8 planets plus Pluto") are about none of them.
+        if (GROUP_RE.test(title) || distinctBodies(title, entry) >= 2) { return excluded(rec, entry, { score: 0.6, basis: 'One of several worlds in the picture' }); }
         return excluded(rec, entry, { score: 1, basis: 'Named in the title ("' + terms[i] + '")' });
       }
       if (re.test(kw) && res.score < 0.9) { res = { score: 0.9, basis: 'Listed in the source\'s keywords ("' + terms[i] + '")' }; }
       else if (re.test(early) && res.score < 0.6) { res = { score: 0.6, basis: 'Named early in the description ("' + terms[i] + '")' }; }
       else if (re.test(desc) && res.score < 0.3) { res = { score: 0.3, basis: 'Mentioned later in the description' }; }
+    }
+    // A caption mention under a title that names a different catalogue object
+    // ("Haumea of the Outer Solar System" on the Eris page) belongs to that object.
+    if (res.score > 0.4 && res.score < 1) {
+      var other = otherNamedIn(rec.title || '', entry);
+      if (other) { res = { score: 0.4, basis: 'Titled as a picture of ' + other }; }
+    }
+    // A star named only in the caption of a picture whose title is about something else
+    // ("IC 2118: The Witch Head Nebula", "Camelopardalids and ISS") is a landmark, not the subject.
+    if (entry.c === 'stars' && entry.id !== 'sun' && res.score > 0.4 && res.score < 1 && ELSEWHERE_RE.test(rec.title || '')) {
+      res = { score: 0.4, basis: 'Picture of something else; ' + entry.n + ' is named as a landmark' };
     }
     // A caption that walks through many planets ("the inner Solar System with Mercury, Venus, Earth...")
     // is an overview, not a picture of any one of them.
@@ -204,12 +255,39 @@
     }
     return excluded(rec, entry, res);
   }
-  var BODY_RE = /\b(?:Mercury|Venus|Earth|Mars|Jupiter|Saturn|Uranus|Neptune|Pluto|Ceres)\b/g;
+  var BODY_RE = /\b(?:Mercury|Venus|Earth|Mars|Jupiter|Saturn|Uranus|Neptune|Pluto|Ceres|Eris|Haumea|Makemake|Sedna|Chiron)\b/g;
+  var GROUP_RE = /\b(?:(?:\d|eight|nine) planets|planets plus|the planets of|solar system planets|planetary lineup|planet parade|family portrait)\b/i;
+  function distinctBodies(text, entry) {
+    var seen = {};
+    (String(text).match(BODY_RE) || []).forEach(function (b) { if (b.toLowerCase() !== entry.n.toLowerCase()) { seen[b.toLowerCase()] = 1; } });
+    return Object.keys(seen).length;
+  }
+  var namedList = null;
+  function otherNamedIn(title, entry) {
+    if (!title) { return null; }
+    if (!namedList) {
+      namedList = [];
+      ((CAT && CAT.ENTRIES) || []).forEach(function (o) {
+        if (o.con) { return; }
+        [o.n].concat(o.a || []).forEach(function (name) {
+          if (name && name.length >= 4 && !/^(?:the |sol$|luna$)/i.test(name)) { namedList.push({ id: o.id, n: o.n, re: termRegex(name) }); }
+        });
+      });
+    }
+    var mine = matchTerms(entry).map(termRegex);
+    if (mine.some(function (re) { return re.test(title); })) { return null; }
+    for (var i = 0; i < namedList.length; i++) {
+      var x = namedList[i];
+      if (x.id !== entry.id && (entry.see || []).indexOf(x.id) < 0 && x.re.test(title)) { return x.n; }
+    }
+    return null;
+  }
   /* A constellation is a pattern of stars on the sky. Most archive images that mention one are
      pictures of a galaxy or nebula that happens to lie inside its borders ("NGC 3949 in Ursa Major").
      Those are kept apart (inside: true) so the constellation's own results show the star pattern:
      wide-field photos, star charts and sky views. */
   var DSO_DESIGNATION = /(?:^|[^A-Za-z0-9])(?:NGC|IC|UGC|PGC|MCG|Arp|Abell|ACO|Hickson|HCG|ESO|SDSS|2MASS|WISEA?|Mrk|Markarian|Sh ?2|LDN|LBN|vdB|Barnard|HD|HIP|HR|TOI|Kepler|WASP|GJ|Gliese|Messier|M|Caldwell|TXS|PKS|3C|4C|1ES|WR|SN|GRB|PSR|FRB|XTE|RCW|Gum|Collinder|Trumpler|Westerlund|Melotte|TYC|Cyg X|Sco X|Sgr A|NRAO|OJ|Ton|LkHα|LkHa|HH|IRAS|Ced|DR)\s?-?\d|(?:^|[^A-Za-z0-9])[A-Z][A-Za-z]{0,5}\s?J?\d{4}[+−-]\d{2,4}/;
+  var ELSEWHERE_RE = new RegExp(DSO_DESIGNATION.source + '|\\b(?:nebula|galaxy|galaxies|cluster|comet|meteors?|fireball|aurora|eclipse|ISS|Camelopardalids|Geminids|Perseids|Leonids|Quadrantids|Lyrids|Orionids|star trails?|trails|sky chart|Moon|planets?)\\b', 'i');
   var DSO_WORD = /\b(?:galax(?:y|ies)|galactic|nebul(?:a|ae|as|ous|osity)|cluster|quasars?|blazars?|novae?|supernovae?|remnant|deep field|black hole|exoplanets?|planetary|comet|asteroid|meteorite|jets?|pulsar|magnetar|protostars?|protoplanetary|outflow|disk|bubble|pillars?|star[- ]forming|stars? form(?:ing|ation)|star factory|stellar nursery|young(?:,)? (?:sun-like )?stars?|sun-like star|globule|molecular cloud|gas and dust|dust clouds?|dusty|cosmic clouds?|emission|reflection|dark clouds?|filaments|pulsars?|dwarf|binary|variable star|transient|burst|lens(?:ing)?|triplet|quartet|quintet|sextet|supergiant|red giant|white dwarf|neutron star|spiral|elliptical|gamma[- ]rays?|x-rays?)\b/i;
   // Space telescopes and research instruments: their pictures are of objects, not of the star pattern.
   var SPACE_TELESCOPE = /\b(?:Hubble|HST|Webb|JWST|Chandra|Spitzer|Euclid|Fermi|LAT|XMM|NuSTAR|IXPE|Swift|Herschel|Planck|GALEX|NEOWISE)\b/;
@@ -341,7 +419,7 @@
   };
 
   var EVENT_RE = /\b(?:astronauts?|press conference|news conference|briefing|ceremony|employees|engineers? (?:and|work|inspect)|technicians?|clean ?room|test stand|launch pad|liftoff|lifts off|rollout|mock-?up|the media and guests|is seen on (?:a|the) screen|on display|exhibit|audience|attendees|speaks|speaking|unveils|signing|visitors|panel discussion|town hall|award|students|interns?|workshop|employee|crew members?|spacesuit|integration and testing|vibration test|acoustic test)\b/i;
-  var HARDWARE_RE = /\b(?:technicians?|engineers?|clean ?room|test stand|launch pad|liftoff|lifts off|rollout|mock-?up|integration and testing|vibration test|thermal vacuum|acoustic test|assembly|assembled|being prepared|prepare[sd]?|shipping|unboxing|installed|installation|crane|team members|press kit|logo|mission patch|briefing|press release graphic)\b/i;
+  var HARDWARE_RE = /\b(?:technicians?|engineers?|clean ?room|test stand|launch pad|liftoff|lifts off|rollout|mock-?up|integration and testing|vibration test|thermal vacuum|acoustic test|assembly|assembled|being prepared|prepare[sd]?|shipping|unboxing|installed|installation|crane|team members|press kit|logo|mission patch|briefing|press release graphic|thumbnail|recap|boarding[- ]pass|send your name|poem|gives an overview|interview|webinar|video slate|slate image|title card|celebrating|exploring space together|b-roll|launch coverage|roll ?out|lift-?off)\b/i;
   var EVENT_CENTERS = { HQ: 1, KSC: 1, JSC: 1, AFRC: 1, GRC: 1, LARC: 1, MSFC: 1, SSC: 1, ARC: 1, WSTF: 1, MAF: 1 };
 
   function classify(rec) {
@@ -556,8 +634,18 @@
       } else { out.push(r); }
       keys.forEach(function (k) { if (!byKey[k]) { byKey[k] = r; } });
     });
-    return out;
+    // "X – Mobile Wallpaper" and "X – Desktop Wallpaper" are crops of X: keep one picture.
+    var seen = {};
+    out.forEach(function (r) { if (!WALLPAPER_RE.test(r.title || '')) { seen[normTitle(r.title)] = 1; } });
+    return out.filter(function (r) {
+      if (!WALLPAPER_RE.test(r.title || '')) { return true; }
+      var base = normTitle(String(r.title).replace(WALLPAPER_RE, ''));
+      if (seen[base]) { return false; }
+      seen[base] = 1;
+      return true;
+    });
   }
+  var WALLPAPER_RE = /\s*[–—-]\s*(?:mobile|desktop|phone|tablet|zoom|4k)?\s*(?:wallpaper|background)s?\s*$/i;
 
   root.AK_CORE = {
     normKey: normKey, termRegex: termRegex, resolve: resolve, suggest: suggest, freeTextObject: freeTextObject,
