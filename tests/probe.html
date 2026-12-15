@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Source probe · What's up?</title>
+<style>body{font:13px/1.4 monospace;background:#fff;color:#000;margin:12px}div{margin:0 0 6px;white-space:pre-wrap;word-break:break-all}</style></head>
+<body><p>Developer check: which image archives answer a request from this page.</p><div id="out"></div>
+<script>
+var J = [
+ ['epic', 'https://epic.gsfc.nasa.gov/api/natural'],
+ ['epic-images', 'https://epic.gsfc.nasa.gov/api/natural/images'],
+ ['sesame', 'https://cds.unistra.fr/cgi-bin/nph-sesame/-oxp/SNV?M31'],
+ ['sesame2', 'https://simbad.cds.unistra.fr/cgi-bin/nph-sesame/-oxp/SNV?M31'],
+ ['simbad-tap', 'https://simbad.cds.unistra.fr/simbad/sim-tap/sync?request=doQuery&lang=adql&format=json&query=' + encodeURIComponent("SELECT TOP 1 main_id, ra, dec, galdim_majaxis FROM basic JOIN ident ON oidref=oid WHERE id='M 31'")],
+ ['wikidata', 'https://www.wikidata.org/w/api.php?action=wbsearchentities&search=M31&language=en&format=json&origin=*'],
+ ['wikipedia', 'https://en.wikipedia.org/api/rest_v1/page/summary/Andromeda_Galaxy'],
+ ['mars-raw', 'https://mars.nasa.gov/rss/api/?feed=raw_images&category=mars2020&feedtype=json&num=3'],
+ ['mars-raw2', 'https://science.nasa.gov/rss/api/?feed=raw_images&category=mars2020&feedtype=json&num=3'],
+ ['msl-raw', 'https://mars.nasa.gov/api/v1/raw_image_items/?order=sol%20desc&per_page=3&page=0&condition_1=msl:mission'],
+ ['photojournal', 'https://photojournal.jpl.nasa.gov/api/search?q=jupiter'],
+ ['svs', 'https://svs.gsfc.nasa.gov/api/search/?search=jupiter&limit=3'],
+ ['esahubble-feed', 'https://esahubble.org/images/feed/'],
+ ['esawebb-feed', 'https://esawebb.org/images/feed/'],
+ ['noirlab-feed', 'https://noirlab.edu/public/images/feed/'],
+ ['eso-feed', 'https://www.eso.org/public/images/feed/'],
+ ['esawebb-json', 'https://esawebb.org/images/?search=carina&format=json'],
+ ['chandra-rss', 'https://chandra.harvard.edu/photo/chandra.rss'],
+ ['hubblesite', 'https://hubblesite.org/api/v3/images?page=1'],
+ ['exoarchive', 'https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select+top+1+pl_name+from+ps&format=json'],
+ ['sdo-json', 'https://sdo.gsfc.nasa.gov/assets/img/latest/'],
+ ['helioviewer', 'https://api.helioviewer.org/v2/getClosestImage/?date=2026-12-15T00:00:00Z&sourceId=14'],
+ ['skyview', 'https://skyview.gsfc.nasa.gov/current/cgi/runquery.pl?Position=M31&Survey=DSS2+Red&Return=JSON'],
+ ['iiif-commons', 'https://commons.wikimedia.org/w/api.php?action=query&list=search&srsearch=M31&format=json&origin=*'],
+ ['stsci-mast', 'https://mast.stsci.edu/api/v0/invoke?request=' + encodeURIComponent(JSON.stringify({service:'Mast.Name.Lookup',params:{input:'M31',format:'json'}}))]
+];
+var I = [
+ ['hips2fits-dss', 'https://alasky.cds.unistra.fr/hips-image-services/hips2fits?hips=CDS%2FP%2FDSS2%2Fcolor&width=600&height=400&fov=3&projection=TAN&coordsys=icrs&ra=10.6847&dec=41.2690&format=jpg'],
+ ['hips2fits-object', 'https://alasky.cds.unistra.fr/hips-image-services/hips2fits?hips=CDS%2FP%2FDSS2%2Fcolor&width=600&height=400&fov=3&projection=TAN&object=M31&format=jpg'],
+ ['hips2fits-panstarrs', 'https://alasky.cds.unistra.fr/hips-image-services/hips2fits?hips=CDS%2FP%2FPanSTARRS%2FDR1%2Fcolor-z-zg-g&width=600&height=400&fov=0.3&projection=TAN&coordsys=icrs&ra=83.8221&dec=-5.3911&format=jpg'],
+ ['sdo-193', 'https://sdo.gsfc.nasa.gov/assets/img/latest/latest_1024_0193.jpg'],
+ ['sdo-hmi', 'https://sdo.gsfc.nasa.gov/assets/img/latest/latest_1024_HMIIC.jpg'],
+ ['soho-c3', 'https://soho.nascom.nasa.gov/data/realtime/c3/1024/latest.jpg'],
+ ['epic-img', 'https://epic.gsfc.nasa.gov/archive/natural/2025/06/01/png/epic_1b_20250601003633.png'],
+ ['skyview-img', 'https://skyview.gsfc.nasa.gov/current/cgi/runquery.pl?Position=M31&Survey=DSS2+Red&Return=JPG&Pixels=400']
+];
+var out = document.getElementById('out');
+function line(t) { var d = document.createElement('div'); d.textContent = t; out.appendChild(d); }
+var left = J.length + I.length;
+function done() { if (--left === 0) { line('DONE'); } }
+J.forEach(function (j) {
+  var t0 = Date.now(), ctl = new AbortController(); setTimeout(function () { ctl.abort(); }, 15000);
+  fetch(j[1], { signal: ctl.signal }).then(function (r) { return r.text().then(function (x) { line(j[0] + ' OK ' + r.status + ' ' + (Date.now() - t0) + 'ms ' + x.slice(0, 260).replace(/\s+/g, ' ')); }); })
+    .catch(function (e) { line(j[0] + ' FAIL ' + e.name + ' ' + e.message); }).then(done);
+});
+I.forEach(function (j) {
+  var img = new Image(), t0 = Date.now();
+  img.onload = function () { line(j[0] + ' IMG OK ' + img.naturalWidth + 'x' + img.naturalHeight + ' ' + (Date.now() - t0) + 'ms'); done(); };
+  img.onerror = function () { line(j[0] + ' IMG FAIL'); done(); };
+  img.src = j[1];
+});
+</script></body></html>
