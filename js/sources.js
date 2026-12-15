@@ -549,7 +549,16 @@
      original credit, licence and release page. Only files credited to a
      space agency, observatory or mission are kept; personal uploads are left out.
      ===================================================================== */
-  var AGENCY = /\b(NASA|ESA|ESO|European Space Agency|European Southern Observatory|CSA|JAXA|ISRO|CNSA|Roscosmos|NOIRLab|NOAO|AURA|NSF|STScI|JPL|Caltech|Hubble|Webb|JWST|Chandra|Spitzer|Herschel|Planck|Gaia|Euclid|Kepler|TESS|SOHO|SDO|Solar Orbiter|Parker Solar Probe|Juno|Cassini|Voyager|New Horizons|Galileo|Rosetta|Dawn|MESSENGER|BepiColombo|JUICE|Perseverance|Curiosity|Ingenuity|Lucy|OSIRIS-REx|Psyche|Europa Clipper|Hayabusa2?|Chandrayaan|Mangalyaan|Chang'?e|Gemini Observatory|Subaru|ALMA|Rubin|Keck|CTIO|Kitt Peak|Cerro Tololo|LOFAR|NRAO|VLA|MeerKAT|SARAO|EHT|Event Horizon Telescope|Swift|Fermi|XMM-Newton|INTEGRAL|IXPE|NuSTAR|GALEX|WISE|NEOWISE|SPHEREx|Pan-STARRS|SDSS|2MASS|Digitized Sky Survey|DKIST|Inouye|GONG|Flyeye|IAU)\b/;
+  // Who made the file decides whether Commons copies count. Agency and observatory names are
+  // trusted anywhere in the record (written as the agency writes them, so "Esa" or "aura" do not count).
+  var AGENCY = /\b(?:NASA|ESA|ESO|JAXA|ISRO|CNSA|Roscosmos|NOIRLab|NOAO|AURA|NSF|STScI|JPL|IPAC|CXC|MSSS|SwRI|JHUAPL|DLR|CNES|NAOJ|KASI|IAU|NRAO|ALMA|SARAO|IXPE|NuSTAR|GALEX|NEOWISE|SPHEREx|SDSS|2MASS|DKIST|GONG|SOHO|SDO|TESS|JWST|EHT|LOFAR|MeerKAT|VLA|VLBA|ASKAP|MWA|CTIO|LSST|HST|CHIME|FAST)\b|European Space Agency|European Southern Observatory|Space Telescope Science Institute|Jet Propulsion Laboratory|Goddard Space Flight Center|National Optical-Infrared|Gemini Observatory|Rubin Observatory|Keck Observatory|Subaru Telescope|Las Cumbres Observatory|Kitt Peak|Cerro Tololo|Event Horizon Telescope|Pan-STARRS|Sloan Digital Sky Survey|Digitized Sky Survey|Hubble Space Telescope|James Webb Space Telescope|Chandra X-ray|Spitzer Space Telescope|Solar Dynamics Observatory|Parker Solar Probe|Solar Orbiter|Inouye Solar Telescope|XMM-Newton|Mars Reconnaissance Orbiter|Lunar Reconnaissance Orbiter|ESA\/Hubble|ESA\/Webb|NASA\/|Caltech/;
+  // Mission names are also names of gods, people and words ("Juno", "Psyche", "Galileo", "Dawn", "Lucy").
+  // They count only as the maker in the Artist or Credit line, or in a category such as "Photos by Juno".
+  var MISSION = 'Hubble|Webb|Chandra|Spitzer|Herschel|Planck|Gaia|Euclid|Kepler|Juno|Cassini|Voyager|New Horizons|Galileo|Rosetta|Dawn|MESSENGER|BepiColombo|JUICE|Juice|Perseverance|Curiosity|Ingenuity|Lucy|OSIRIS-REx|Psyche|Europa Clipper|Hayabusa2?|Chandrayaan|Mangalyaan|Chang.?e|Swift|Fermi|INTEGRAL|WISE|Mars Express|Venus Express|Akatsuki|Magellan|Pioneer|Viking|Mariner|Apollo|Clementine|LRO|MRO|Mars Global Surveyor|Mars Odyssey|MAVEN|Ulysses|Stardust|Deep Impact|NEAR Shoemaker|DART|Proba|Galaxy Evolution Explorer';
+  var MAKER_MISSION = new RegExp('^\\s*(?:' + MISSION + ')\\b|\\b(?:' + MISSION + ')\\s*(?:/|team|mission|spacecraft|orbiter|probe|telescope|space telescope|imaging team)\\b');
+  var SPACE_CAT = new RegExp('\\b(?:Photos|Images|Photographs|Pictures|Files|Mosaics|Observations) (?:by|from|taken by) (?:the )?(?:' + MISSION + ')\\b|\\bAstronomical (?:images|photographs|objects)\\b|\\b(?:PD NASA|PD ESA|PD ESO)\\b|\\bContent created by the European Space Agency\\b|\\bNASA Photojournal\\b', '');
+  // What made a file a work of art or a person's picture, from the Artist line's own hover text.
+  var ARTIST_JOB = /title="[^"]*\b(?:painter|sculptor|engraver|printmaker|etcher|illustrator|draughtsman|lithographer|goldsmith|medallist|architect)\b/i;
   var COMMONS = {
     id: 'commons',
     name: 'Wikimedia Commons (agency and observatory images)',
@@ -564,7 +573,7 @@
         '&gsrsearch=' + encodeURIComponent(raw || ('"' + term.replace(/"/g, '') + '" filetype:bitmap')) +
         (sort ? '&gsrsort=' + sort : '') +
         '&prop=imageinfo&iiprop=url%7Csize%7Cmime%7Ctimestamp%7Cextmetadata&iiurlwidth=640' +
-        '&iiextmetadatafilter=' + encodeURIComponent('Artist|Credit|LicenseShortName|UsageTerms|LicenseUrl|DateTimeOriginal|ImageDescription|ObjectName');
+        '&iiextmetadatafilter=' + encodeURIComponent('Artist|Credit|LicenseShortName|UsageTerms|LicenseUrl|DateTimeOriginal|ImageDescription|ObjectName|Categories');
     },
 
     normalize: function (p) {
@@ -580,8 +589,11 @@
       var creditHtml = v('Credit');
       var creditText = stripHtml(creditHtml);
       var desc = stripHtml(v('ImageDescription'));
-      var head = artist + ' ' + creditText + ' ' + creditHtml + ' ' + desc.slice(0, 600) + ' ' + (p.title || '');
-      if (!AGENCY.test(head)) { return null; }
+      var cats = stripHtml(v('Categories'));
+      if (ARTIST_JOB.test(v('Artist'))) { return null; }
+      var maker = artist + ' | ' + creditText;
+      var head = maker + ' ' + creditHtml + ' ' + desc.slice(0, 600) + ' ' + (p.title || '') + ' ' + cats;
+      if (!AGENCY.test(head) && !MAKER_MISSION.test(maker) && !SPACE_CAT.test(cats)) { return null; }
       // The page the file was copied from, as Commons records it (only plain https links).
       var from = /href="(https:\/\/[^"\s<>]+)"/i.exec(creditHtml);
       var fromUrl = from ? decodeEntities(from[1]) : null;
@@ -603,6 +615,7 @@
         description: desc,
         description508: '',
         keywords: [],
+        categories: cats,
         center: null, photographer: null,
         credit: artist || creditText || null,
         dates: { given: given, givenText: rawDate || null, uploaded: uploaded },

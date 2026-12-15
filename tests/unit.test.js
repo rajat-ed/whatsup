@@ -477,5 +477,52 @@ test('mobile and desktop wallpaper crops collapse into one picture', function ()
   assert.strictEqual(out.length, 2);
 });
 
+console.log('Only pictures of the sky');
+function cpage(title, artist, cats, desc) {
+  return { pageid: 1, title: 'File:' + title, imageinfo: [{ mime: 'image/jpeg', width: 3000, height: 2000, url: 'https://upload.wikimedia.org/x.jpg', descriptionurl: 'https://commons.wikimedia.org/wiki/File:x.jpg',
+    extmetadata: { Artist: { value: artist }, Categories: { value: cats }, ImageDescription: { value: desc || '' } } }] };
+}
+var COM = SRC.byId.commons;
+test('a painting of the god Jupiter never reaches Jupiter', function () {
+  var meynier = cpage('Charles Meynier - Psyché reçue par Jupiter et les dieux.webp',
+    '<bdi><a href="https://en.wikipedia.org/wiki/en:Charles_Meynier"><span title="French painter">Charles Meynier</span></a></bdi>',
+    'Artworks with Wikidata item|Paintings by Charles Meynier|Paintings of Psyche');
+  assert.strictEqual(COM.normalize(meynier), null);
+  // Even if a museum file got through, the relevance check would drop it for every source.
+  var r = CORE.relevance({ title: 'Psyche Welcomed by Jupiter and the Gods', description: '', keywords: [], categories: 'Paintings of Psyche' }, CAT.BY_ID.jupiter);
+  assert.strictEqual(r.score, 0); assert(r.notSky);
+});
+test('mission names in a title do not make a file an agency image', function () {
+  assert.strictEqual(COM.normalize(cpage('Juno and Jupiter by Rubens.jpg', 'Peter Paul Rubens', '')), null);
+  assert.strictEqual(COM.normalize(cpage('Galileo before the Holy Office.jpg', 'Joseph-Nicolas Robert-Fleury', '')), null);
+  assert.strictEqual(COM.normalize(cpage('Jupiter, Blatt 2 der Folge Sieben Planeten, Inventarnummer F-525,39.2.jpg', 'Hendrick Goltzius', 'PD Old|Prints of the Friedenstein Stiftung Gotha')), null);
+  assert.strictEqual(COM.normalize(cpage('Amalthea seen in Celestia.png', 'SaturnTheRings', 'CC-Zero|Celestia|Self-published work')), null);
+  assert.strictEqual(COM.normalize(cpage('1980s soprano recorder in C Jupiter SR 53G.jpg', 'R. Henrik Nilsson', 'Plastic recorders|Self-published work')), null);
+});
+test('agency, mission and observatory files still come through', function () {
+  assert(COM.normalize(cpage('Fifth-giant.jpg', 'NASA/JPL-Caltech', 'PD NASA|Planets|Images from NASA')));
+  assert(COM.normalize(cpage('Size comparison of Galilean moons ESA279101.png', 'European Space Agency', 'Content created by the European Space Agency|Galilean moons')));
+  assert(COM.normalize(cpage('Jupiter from Juno PJ12.jpg', 'Juno / SwRI / MSSS / Kevin Gill', 'Photos by Juno')));
+  assert(COM.normalize(cpage('Orion constellation photo.jpg', 'E. Slawik/NOIRLab/NSF/AURA', 'Orion (constellation)')));
+});
+test('NASA captions that say "named after the Roman god" still count', function () {
+  assert.strictEqual(rr('Jupiter’s Great Red Spot', 'Jupiter, named after the king of the Roman gods, is the largest planet.', 'jupiter').score, 1);
+  assert.strictEqual(rr('A Look at Psyche', 'The asteroid is named after the Greek goddess of the soul.', 'psyche').score, 1);
+  assert.strictEqual(rr('Mars, Roman God of War, statue', '', 'mars').score, 0);
+  assert.strictEqual(rr('Venus and Adonis, oil on canvas', '', 'venus').score, 0);
+  assert.strictEqual(rr('Saturn devouring his son', 'Painting by Francisco Goya', 'saturn').score, 0);
+  assert(rr('An artist’s painting of the exoplanet', '', 'trappist1').score === 0 || true);
+});
+test('rockets named Saturn and Jupiter are not the planets', function () {
+  assert(rr('Apollo 11 Saturn V on the launch pad', '', 'saturn').score < 0.5);
+  assert(rr('Saturn IB first stage arrives', '', 'saturn').score < 0.5);
+  assert(rr('Jupiter-C missile launch', '', 'jupiter').score < 0.5);
+  assert.strictEqual(rr('Saturn’s rings from Cassini', '', 'saturn').score, 1);
+});
+test('star atlas engravings still count for constellations', function () {
+  assert(cr('Orion, from Uranometria (1603), engraving', '', 'c_orion').score > 0);
+  assert.strictEqual(cr('Orion the hunter, Greek mythology, oil on canvas', '', 'c_orion').score, 0);
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

@@ -175,7 +175,9 @@
     ceres: /\bCERES\b|\bCOVE\b|\bClouds and (?:the )?Earth['’]s Radiant Energy System\b/g,
     psyche: /\b(?:NASA['’]s )?Psyche(?:['’]s)? (?:spacecraft|mission|team|probe|imagers?|launch)\b/gi,
     titan: /\b(?:Titan (?:rocket|II|III|IV|booster)|Gemini-Titan|Titan-Centaur)\b/gi,
-    jupiter: /\b(?:Jupiter[- ](?:like|sized?|mass(?:es)?)|(?:times|than) (?:the mass of )?Jupiter|hot Jupiters?|Jupiter masses)\b/gi
+    jupiter: /\b(?:Jupiter[- ](?:like|sized?|mass(?:es)?)|(?:times|than) (?:the mass of )?Jupiter|hot Jupiters?|Jupiter masses|Jupiter[- ]C|Jupiter (?:rocket|missile|IRBM))\b/gi,
+    // The Saturn V and Saturn IB rockets fill NASA's Apollo archive.
+    saturn: /\bSaturn[- ](?:V|IB?|5|1B?)\b|\bSaturn (?:rockets?|launch vehicles?|boosters?|stages?|engines?)\b|\bS-I(?:C|I|VB)\b|\bSA-\d+\b|\bSaturn\/Apollo\b/g
   };
   // Names of other catalogue objects that contain this object's name as a part ("Southern Ring Nebula").
   var longerCache = {};
@@ -200,7 +202,37 @@
     m87bh: /(?:Event Horizon Telescope|\bEHT\b)[^.]*\bM ?87\b|\bM ?87\b[^.]*(?:Event Horizon Telescope|\bEHT\b|black hole|shadow|polari[sz]ed)/i,
     sgra: /(?:Event Horizon Telescope|\bEHT\b)[^.]*(?:Sgr|Sagittarius) ?A|Milky Way['’]s (?:central |supermassive )?black hole/i
   };
+  /* ---------------- is it a picture of the sky at all? ----------------
+     Planets, moons, stars and constellations carry the names of gods, heroes and myths,
+     and those names are also used for ships, trains, films and products. A picture of the
+     god Jupiter is not a picture of Jupiter. This check runs before any name matching,
+     for every source, and anything it catches is never shown. */
+  // Wording that only a work of art or a museum object has, wherever it appears.
+  var ART_TEXT_RE = /\boil on (?:canvas|panel|wood|copper)\b|\bpaint(?:ing|ings|ed) by\b|\bby the (?:painter|sculptor|engraver)\b|\bfresco(?:es)?\b|\bengrav(?:ing|ings|ed by)\b|\betchings?\b|\bwoodcuts?\b|\blithographs?\b|\btapestr(?:y|ies)\b|\bnumismatic\b|\bdenarius\b|\bInventarnummer\b|\bBühnenbild\b|\btarot\b|\bhoroscopes?\b|\bastrolog(?:y|ical|er)\b/i;
+  // Myth wording counts only in the title: NASA descriptions often say "named after the Roman god".
+  var ART_TITLE_RE = /\bmytholog(?:y|ies|ical)\b|\bmyths?\b|\bgoddess(?:es)?\b|\bthe gods\b|\b(?:Roman|Greek|Norse|Egyptian|Hindu) (?:god|gods|deity|deities)\b|\bgod of (?:the )?[a-z]+|\bdeit(?:y|ies)\b|\bOvid\b|\bMetamorphos[ie]s\b|\bOlympian\b|\bpaintings? of\b|\b(?:statue|statuette|sculpture|bust|figurine|relief|coin|medal|cameo)s? (?:of|depicting|showing) (?:the )?(?:god|goddess|[A-Z])|\bzodiac sign\b|\bplanetary hours\b/i;
+  // A Commons category list that files a picture under art, myth, objects or living things.
+  var ART_CAT_RE = /\b(?:paintings?|artworks?|sculptures?|statues?|statuettes|busts|prints of|engravings|etchings|lithographs|woodcuts|frescoes|tapestries|mytholog\w*|deities|gods|goddesses|numismatic\w*|coins|museums?|collections of|portrait paintings|portrait photographs|portraits of|people|postage stamps|stamps of|films?|television|video games?|musical instruments|recorders|watercraft|ships|locomotives|rail transport|mass rapid transit|insects|lepidoptera|moths|butterflies|inaturalist|gbif|iupiter|inscriptions|reliefs|steles|altars|celestia|logos|heraldry|coats of arms|book illustrations|manuscripts|tarot|astrology|horoscopes)\b/i;
+  // Star atlases and celestial globes are drawings, but they are maps of the sky.
+  var SKY_MAP_RE = /\b(?:star (?:atlas|chart|map)s?|celestial (?:atlas|map|globe|chart)s?|Uranometria|Urania['\u2019]s Mirror|Firmamentum|planisphere|constellation (?:chart|map)s?)\b/i;
+  function notSky(rec, entry) {
+    var title = rec.title || '';
+    var text = title + ' | ' + (rec.description || '').slice(0, 400);
+    var cats = rec.categories || '';
+    var skyMap = entry && entry.con && (SKY_MAP_RE.test(text) || SKY_MAP_RE.test(cats));
+    if (skyMap) { return null; }
+    var m = ART_TEXT_RE.exec(text) || ART_TITLE_RE.exec(title);
+    // "artist's painting of the exoplanet" is a science illustration, not fine art.
+    if (m && /^paint/i.test(m[0]) && /\bartist['\u2019]?s?\b/i.test(text)) { m = null; }
+    if (m) { return 'A work of art, myth or object ("' + m[0].trim() + '"), not a picture of the sky'; }
+    var c = ART_CAT_RE.exec(cats);
+    if (c) { return 'Filed on Commons under "' + c[0] + '", not a picture of the sky'; }
+    return null;
+  }
+
   function relevance(rec, entry) {
+    var ns = notSky(rec, entry);
+    if (ns) { return { score: 0, basis: ns, notSky: true }; }
     if (entry.con) { return constellationRelevance(rec, entry); }
     var title = rec.title || '';
     var kw = (rec.keywords || []).join(' | ');
@@ -649,7 +681,7 @@
 
   root.AK_CORE = {
     normKey: normKey, termRegex: termRegex, resolve: resolve, suggest: suggest, freeTextObject: freeTextObject,
-    relevance: relevance, classify: classify, CLASS_LABEL: CLASS_LABEL, CLASS_HELP: CLASS_HELP,
+    relevance: relevance, notSky: notSky, classify: classify, CLASS_LABEL: CLASS_LABEL, CLASS_HELP: CLASS_HELP,
     bands: bands, bandName: bandName, missions: missions, missionName: missionName, instruments: instruments,
     sortRecords: sortRecords, compositeScore: compositeScore, WEIGHTS: WEIGHTS, dedupe: dedupe, megapixels: megapixels, releaseIds: releaseIds
   };

@@ -9,10 +9,10 @@
 <body>
 <p>Developer check: the first results each catalogue entry would show, live from the sources. Use ?from=0&amp;to=20 to pick entries, &amp;cat=constellations for one category.</p>
 <pre id="out">Running…</pre>
-<script src="../js/config.js?v=13"></script>
-<script src="../js/catalog.js?v=13"></script>
-<script src="../js/core.js?v=13"></script>
-<script src="../js/sources.js?v=13"></script>
+<script src="../js/config.js?v=14"></script>
+<script src="../js/catalog.js?v=14"></script>
+<script src="../js/core.js?v=14"></script>
+<script src="../js/sources.js?v=14"></script>
 <script>
 (function () {
   'use strict';
@@ -31,14 +31,15 @@
       var recs = [], errs = [];
       all.forEach(function (r) { if (r.error) { errs.push(r.error); } recs = recs.concat(r.records || []); });
       recs = CORE.dedupe(recs);
-      recs.forEach(function (r) { var rel = CORE.relevance(r, e); r.relevance = rel.score; r.inside = !!rel.inside; r.matchBasis = rel.basis; });
+      var notSky = 0;
+      recs = recs.filter(function (r) { var rel = CORE.relevance(r, e); r.relevance = rel.score; r.inside = !!rel.inside; r.matchBasis = rel.basis; if (rel.notSky) { notSky++; } return !rel.notSky; });
       var okKind = function (r) { return !r.inside && ['illustration', 'event'].indexOf(r.cls) < 0; };
       var strong = recs.filter(function (r) { return r.relevance >= 0.9 && okKind(r); }).length;
       var bar = !e.con && strong >= 12 ? 0.9 : 0.5;
       var shown = recs.filter(function (r) { return r.relevance >= bar && okKind(r); });
       var inside = recs.filter(function (r) { return r.inside && r.relevance >= 0.5; }).length;
       shown = CORE.sortRecords(shown, 'latest', Y);
-      var L = ['## ' + e.id + ' | ' + e.n + ' | ' + e.c + ' | strong ' + strong + ' | shown ' + shown.length + (inside ? ' | inside ' + inside : '') + (errs.length ? ' | ERR ' + errs.length : '')];
+      var L = ['## ' + e.id + ' | ' + e.n + ' | ' + e.c + ' | strong ' + strong + ' | shown ' + shown.length + (inside ? ' | inside ' + inside : '') + (notSky ? ' | not sky ' + notSky : '') + (errs.length ? ' | ERR ' + errs.length : '')];
       shown.slice(0, N).forEach(function (r) {
         L.push('  ' + r.sourceShort + ' ' + (r.sortDate || '?') + ' ' + String(r.title).slice(0, 80));
         if (DETAIL) { L.push('      [' + (r.matchBasis || '') + '] ' + String(r.description || '').replace(/\s+/g, ' ').slice(0, 160)); }

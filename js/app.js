@@ -420,7 +420,8 @@
 
   function addRecords(recs) {
     var e = S.entry;
-    recs.forEach(function (r) { var rel = CORE.relevance(r, e); r.relevance = rel.score; r.matchBasis = rel.basis; r.inside = !!rel.inside; });
+    // Works of art, myth and products that only share the name are never shown or counted.
+    recs = recs.filter(function (r) { var rel = CORE.relevance(r, e); r.relevance = rel.score; r.matchBasis = rel.basis; r.inside = !!rel.inside; return !rel.notSky; });
     S.all = CORE.dedupe(S.all.concat(recs));
     var counts = {};
     S.all.forEach(function (r) { counts[r.sourceId] = (counts[r.sourceId] || 0) + 1; });
