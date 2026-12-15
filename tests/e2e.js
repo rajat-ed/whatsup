@@ -231,6 +231,8 @@ async function run() {
   await p.goto(BASE + '?q=Orion+Nebula');
   await p.waitForSelector('#grid .card:not(.skel)', { timeout: 30000 });
   check('typed name is turned into ?o=m42', /\?o=m42/.test(p.url()), p.url());
+  // Survey cards show at once, so wait for the older NASA years to arrive.
+  await p.waitForFunction(function () { return Array.prototype.some.call(document.querySelectorAll('#grid .card-title'), function (x) { return x.textContent === 'Orion Nebula in Infrared'; }); }, null, { timeout: 20000 }).catch(function () {});
   titles = await p.$$eval('#grid .card-title', function (l) { return l.map(function (x) { return x.textContent; }); });
   check('Orion Nebula: older years loaded automatically', titles.indexOf('Orion Nebula in Infrared') >= 0, titles.join(' | '));
   check('Orion Nebula: the school mural is not shown', titles.indexOf('Elements of the Dream') < 0);

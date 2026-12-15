@@ -667,6 +667,12 @@ test('a VIIRS band named M13 is not the Hercules Cluster', function () {
   assert.strictEqual(CORE.relevance({ title: 'nigeria_vir_2013353_M13.jpg', description: '', keywords: [] }, CAT.BY_ID.m13).score, 0);
   assert.strictEqual(CORE.relevance({ title: 'M13_hubble.jpg', description: '', keywords: [] }, CAT.BY_ID.m13).score, 1);
 });
+test('rocket launch photos are event photos; star charts are diagrams', function () {
+  assert.strictEqual(CORE.classify({ title: 'Nancy Grace Roman Space Telescope Launch', description: 'A SpaceX Falcon Heavy rocket lifts off.' }).cls, 'event');
+  assert.strictEqual(CORE.classify({ title: 'Launch plume seen from the space station', description: '' }).cls !== 'event', true);
+  assert.strictEqual(CORE.classify({ title: 'M13 Star Chart', description: '' }).cls, 'diagram');
+  assert.strictEqual(CORE.classify({ title: 'Compass and Scale Image of M13', description: '' }).cls, 'diagram');
+});
 console.log('Duplicates across archives');
 function dupRec(src, id, title, day, w, h) { return { id: src + ':' + id, sourceId: src, sourceRecordId: id, title: title, description: '', sortDate: day, width: w, height: h, keywords: [], cls: 'unstated', previewUrl: 'https://x.org/' + src + id + '.jpg', originalUrl: 'https://x.org/' + src + id + '.jpg' }; }
 test('the same release in two archives is shown once', function () {
@@ -721,6 +727,14 @@ test('EPIC and Perseverance records are pinned to Earth and Mars', function () {
     date_taken_utc: '2026-12-10T08:00:00', extended: { dimension: '(1648,1200)' }, image_files: { medium: 'https://mars.nasa.gov/a_800.jpg', large: 'https://mars.nasa.gov/a_1200.jpg', full_res: 'https://mars.nasa.gov/a.png' } });
   assert.strictEqual(mr.cls, 'raw'); assert.strictEqual(mr.width, 1648);
   assert.strictEqual(SRC.byId['mars-raw'].normalize({ camera: { instrument: 'MCZ_LEFT' }, sample_type: 'Thumbnail', image_files: {} }), null);
+});
+test('Commons crops of one agency release collapse to the largest', function () {
+  var out = CORE.dedupe([
+    { sourceId: 'commons', sourceRecordId: 'a', title: 'Earth from Space- Desert cropland ESA523338 - 15', sortDate: '2026-06-26', width: 100, height: 100 },
+    { sourceId: 'commons', sourceRecordId: 'b', title: 'Earth from Space- Desert cropland ESA523338 - 25', sortDate: '2026-06-26', width: 2000, height: 2000 },
+    { sourceId: 'commons', sourceRecordId: 'c', title: 'Earth from Space- Baku ESA522621', sortDate: '2026-06-05' }]);
+  assert.strictEqual(out.length, 2);
+  assert.strictEqual(out[0].sourceRecordId, 'b');
 });
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');

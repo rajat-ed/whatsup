@@ -289,7 +289,7 @@
   function renderFurther(e) {
     var name = e.freeText ? e.n : e.n;
     $('further').innerHTML = '<p class="further-links"><span>Search "' + esc(name) + '" on</span>' +
-      SRC.LINK_OUTS.map(function (L) { return '<a href="' + esc(L.url(name)) + '" target="_blank" rel="noopener noreferrer">' + esc(L.name) + '</a>'; }).join('') + '</p>';
+      SRC.LINK_OUTS.filter(function (L) { return !L.applies || L.applies(e); }).map(function (L) { return '<a href="' + esc(L.url(name)) + '" target="_blank" rel="noopener noreferrer">' + esc(L.name) + '</a>'; }).join('') + '</p>';
   }
 
   function termsFor(e) { return (e.q && e.q.length ? e.q : [e.n]).slice(0, 3); }

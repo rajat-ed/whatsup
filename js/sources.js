@@ -926,7 +926,10 @@
         // Colour mast pictures first, then the navigation cameras; at most eight.
         var rank = function (x) { return /Mastcam|SuperCam/.test(x.title) ? 0 : /Navigation/.test(x.title) ? 1 : 2; };
         recs.sort(function (a, b) { return rank(a) - rank(b) || (a.sortDate < b.sortDate ? 1 : a.sortDate > b.sortDate ? -1 : 0); });
-        recs = recs.slice(0, 8);
+        // At most two frames from each camera and four in all, so one camera's burst does not fill the page.
+        var per = {}, pick = [];
+        recs.forEach(function (x) { var k = /\(([^)]+)\)$/.exec(x.title); k = k ? k[1] : ''; per[k] = (per[k] || 0) + 1; if (per[k] <= 2 && pick.length < 4) { pick.push(x); } });
+        recs = pick;
         return { records: recs, total: recs.length, ms: Date.now() - t0 };
       });
     }
@@ -1000,7 +1003,7 @@
     { name: 'ESA/Webb', url: function (q) { return 'https://esawebb.org/images/?search=' + encodeURIComponent(q); } },
     { name: 'ESO', url: function (q) { return 'https://www.eso.org/public/images/?search=' + encodeURIComponent(q); } },
     { name: 'NASA visualizations (SVS)', url: function (q) { return 'https://svs.gsfc.nasa.gov/search/?search=' + encodeURIComponent(q); } },
-    { name: 'Aladin sky atlas', url: function (q) { return 'https://aladin.cds.unistra.fr/AladinLite/?target=' + encodeURIComponent(q); } },
+    { name: 'Aladin sky atlas', applies: function (e) { return !!(e && (e.sky || (e.generated && !e.freeText))); }, url: function (q) { return 'https://aladin.cds.unistra.fr/AladinLite/?target=' + encodeURIComponent(q); } },
     { name: 'APOD archive', url: function () { return 'https://science.nasa.gov/apod/archive/'; } }
   ];
 

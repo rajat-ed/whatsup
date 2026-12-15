@@ -494,6 +494,7 @@
     { id: 'illustration', re: /\bartist['’]?s? (?:concept|conception|impression|rendering|illustration|depiction)|\billustration\b|\billustrated\b|\bconcept art\b|\bcartoons?\b|\bcutaway\b|\brender\b|\bBlender\b|\bCGI\b|\bmission concept\b|\bconcept study\b|\bin-situ propellants?\b|\bfictional\b|\bartwork\b|\brendering\b|\banimation still\b|\bartist concept\b|\(artist|\b\d[\d,]* Earths (?:fill|fit|inside)\b/i },
     { id: 'simulation', re: /\bsimulat(?:ion|ed)\b|\banimation\b|\bcomputer[- ]generated\b|\bcomputer model\b|\bvisualization\b|\bvisualisation\b|\bmodel(?:ed|led)? (?:of|showing)\b/i },
     { id: 'diagram', re: /\bMoon Phases\b|\bphases of the Moon (?:for|in)\b/i },
+    { id: 'diagram', re: /\bstar chart\b|\bfinder chart\b|\bsky chart\b|\bcompass and scale\b/i },
     { id: 'diagram', re: /\b(?:this|the) (?:graphic|chart|diagram|infographic|plot|graph|map) (?:shows|illustrates|depicts|compares)|\bdiagram\b|\binfographic\b|\bspectrum\b|\btransmission spectrum\b|\b(?:light-(?:second|minute|hour|year)|astronomical unit) definition\b|\bline tracing\b|\bpath of the\b|\b(?:view|map) of the (?:inner |outer |whole )?solar system\b|\bsolar system (?:with a glowing sun|showing)\b|\bto scale\b|\bsize comparison\b|\b(?:size )?compared (?:to|with) (?:Earth|Japan|Korea|the United States|[A-Z][a-z]+ and [A-Z][a-z]+)\b|\borbit(?:al)? (?:diagram|path|plot)\b|\b\d{4} [A-Z]{2}\d* orbit\b|^[^.]{0,40}\borbit$|\(layer \d+\)|\bstatic layer\b|\bfill [A-Za-z]+ volume\b|\b[A-Z][a-z]+[- ](?:and )?[A-Z][a-z]+ [Cc]omparison\b/i },
     { id: 'composite', re: /\bcomposite\b|\bmosaic\b|\bcombin(?:es|ed|ing) (?:data|images|observations)|\bstitched\b|\bmulti-?wavelength\b/i },
     { id: 'enhanced', re: /\bfalse[- ]colou?r\b|\benhanced[- ]colou?r\b|\bcolou?rized\b|\brepresentative colou?r\b|\bcolou?r[- ]enhanced\b|\bcolou?r-coded\b|\bexaggerated colou?r\b/i },
@@ -528,7 +529,7 @@
   };
 
   var EVENT_RE = /\b(?:astronauts?|press conference|news conference|briefing|ceremony|employees|engineers? (?:and|work|inspect)|technicians?|clean ?room|test stand|launch pad|liftoff|lifts off|rollout|mock-?up|the media and guests|is seen on (?:a|the) screen|on display|exhibit|audience|attendees|speaks|speaking|unveils|signing|visitors|panel discussion|town hall|award|students|interns?|workshop|employee|crew members?|spacesuit|integration and testing|vibration test|acoustic test)\b/i;
-  var HARDWARE_RE = /\b(?:technicians?|engineers?|clean ?room|test stand|launch pad|liftoff|lifts off|rollout|mock-?up|integration and testing|vibration test|thermal vacuum|acoustic test|assembly|assembled|being prepared|prepare[sd]?|shipping|unboxing|installed|installation|crane|team members|press kit|logo|mission patch|briefing|press release graphic|thumbnail|recap|boarding[- ]pass|send your name|poem|gives an overview|interview|webinar|video slate|slate image|title card|celebrating|exploring space together|b-?roll|hot fire|stowed|logos|discuss(?:es|ing)?|launch coverage|roll ?out|lift-?off)\b/i;
+  var HARDWARE_RE = /\b(?:technicians?|engineers?|clean ?room|test stand|launch pad|liftoff|lifts off|rollout|mock-?up|integration and testing|vibration test|thermal vacuum|acoustic test|assembly|assembled|being prepared|prepare[sd]?|shipping|unboxing|installed|installation|crane|team members|press kit|logo|mission patch|briefing|press release graphic|thumbnail|recap|boarding[- ]pass|send your name|poem|gives an overview|interview|webinar|video slate|slate image|title card|celebrating|exploring space together|b-?roll|hot fire|stowed|logos|discuss(?:es|ing)?|launch coverage|roll ?out|lift-?off|gets a test|tested (?:under|in|at)|test under)\b/i;
   // NASA's own photo library is mostly pictures of people, rockets and buildings taken by agency
   // photographers. One of those counts as a sky picture only when its title or opening line
   // describes a sky scene or a view from space.
@@ -600,6 +601,11 @@
     // unless its caption opens on something in the sky.
     if (CENTER_ID_RE.test(title.trim()) && !SKY_WORD_RE.test(first)) {
       return { cls: 'event', basis: 'A NASA centre photo number with no sky object in the caption' };
+    }
+    // "Nancy Grace Roman Space Telescope Launch": a rocket photo, unless the title says it shows the sky.
+    var launch = /\b(?:launch(?:es|ed|ing)?|splashdown)\b/i.exec(title);
+    if (launch && !/\b(?:image|view|seen|captur|photograph|spots?|glimpse|from orbit|plume over|trail)/i.test(title)) {
+      return { cls: 'event', basis: 'Title says "' + launch[0] + '": a photo of a rocket launch, not of the sky' };
     }
     var hw = HARDWARE_RE.exec(title);
     if (hw) { return { cls: 'event', basis: 'Title says "' + hw[0] + '": a photo of hardware or people, not of the sky' }; }
@@ -798,9 +804,18 @@
       var keys = [k1, 't:' + normTitle(r.title) + '|' + (r.sortDate || '').slice(0, 10) + '|' + (r.width || '') + 'x' + (r.height || '')];
       releaseIds(r).forEach(function (id) { keys.push('id:' + id); });
       var hit = null;
-      for (var i = 1; i < keys.length && !hit; i++) { if (byKey[keys[i]] && byKey[keys[i]].sourceId !== r.sourceId) { hit = byKey[keys[i]]; } }
+      for (var i = 1; i < keys.length && !hit; i++) {
+        var h = byKey[keys[i]];
+        // Commons often holds several crops or sizes of one agency release (ESA523338 - 15, - 25...): keep one.
+        if (h && (h.sourceId !== r.sourceId || (r.sourceId === 'commons' && keys[i].indexOf('id:') === 0))) { hit = h; }
+      }
       if (hit) {
-        if (better(r, hit)) {
+        if (hit.sourceId === r.sourceId) {
+          if ((megapixels(r) || 0) > (megapixels(hit) || 0)) {
+            out[out.indexOf(hit)] = r;
+            Object.keys(byKey).forEach(function (k) { if (byKey[k] === hit) { byKey[k] = r; } });
+          } else { r = hit; }
+        } else if (better(r, hit)) {
           also(r, hit);
           out[out.indexOf(hit)] = r;
           Object.keys(byKey).forEach(function (k) { if (byKey[k] === hit) { byKey[k] = r; } });
