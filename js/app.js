@@ -99,7 +99,7 @@
     });
     document.body.setAttribute('data-view', v);
   }
-  function setTitle(t) { document.title = t ? t + ' · What\'s up?' : 'What\'s up? · Aakash ma K chha? · the newest images of the sky from NASA, ESA, ESO and other observatories'; }
+  function setTitle(t) { document.title = t ? t + ' · What\'s up?' : 'What\'s up? · Aakash ma K chha?'; }
 
   function route() {
     var p = parseQS(location.search);
@@ -142,11 +142,9 @@
     if (homeDone) { return; }
     homeDone = true;
     var tryIds = ['jupiter', 'pillars', 'm31', 'm87bh', 'europa', 'carina'];
-    $('tryLine').innerHTML = 'Try ' + tryIds.map(function (id) { var e = CAT.BY_ID[id]; return e ? '<a href="' + objHref(e) + '">' + esc(e.n) + '</a>' : ''; }).filter(Boolean).join(', ');
-    var counts = {};
-    CAT.ENTRIES.forEach(function (e) { counts[e.c] = (counts[e.c] || 0) + 1; });
+    $('tryLine').innerHTML = tryIds.map(function (id) { var e = CAT.BY_ID[id]; return e ? '<a class="chip-link" href="' + objHref(e) + '">' + esc(e.n) + '</a>' : ''; }).filter(Boolean).join('');
     $('catGrid').innerHTML = CAT.CATEGORIES.map(function (c) {
-      return '<a class="cat" href="?browse=' + c.id + '">' + icon(c.id) + '<span class="cat-name">' + esc(c.name) + '</span><span class="cat-blurb">' + esc(c.blurb) + '</span><span class="cat-n">' + counts[c.id] + ' objects</span></a>';
+      return '<a class="cat" href="?browse=' + c.id + '">' + icon(c.id) + '<span class="cat-name">' + esc(c.name) + '</span></a>';
     }).join('');
     renderPicks();
     renderRecent();
@@ -162,8 +160,8 @@
     }
     $('picks').innerHTML = picks.map(function (e) {
       return '<article class="pick"><a class="pick-img" href="' + objHref(e) + '" tabindex="-1" aria-hidden="true"><span class="pick-ph" id="pk-' + e.id + '"></span></a>' +
-        '<div class="pick-body"><p class="kicker">' + esc(catName(e.c)) + '</p><h3><a href="' + objHref(e) + '">' + esc(e.n) + '</a></h3>' +
-        '<p>' + esc(e.d) + '</p><p class="look"><span>Look for</span> ' + esc(e.l) + '</p></div></article>';
+        '<div class="pick-body"><h3><a href="' + objHref(e) + '">' + esc(e.n) + '</a></h3>' +
+        '<p class="look"><span>Look for</span> ' + esc(e.l) + '</p></div></article>';
     }).join('');
     picks.forEach(function (e) {
       var term = (e.q || [e.n])[0];
@@ -188,33 +186,24 @@
   var recentList = [];
   function showRecent(list, note) {
     recentList = CORE.sortRecords(list, 'latest', NOW_Y);
-    $('recentNote').textContent = note;
+    $('recentNote').textContent = note || '';
+    $('recentNote').hidden = !note;
     $('recentGrid').innerHTML = recentList.map(function (x, i) { return card(x, i, false); }).join('');
   }
-  // Newest pictures: APOD as published on NASA Science first, then the APOD service, then the NASA library.
+  // Latest pictures: Astronomy Picture of the Day as published on NASA Science; the APOD service
+  // when the visitor has their own key; otherwise the newest sky images in the NASA library.
   function renderRecent() {
     $('recentGrid').innerHTML = skeletons(6);
     SCIENCE.recent(12).then(function (sr) {
-      if (sr.records && sr.records.length) {
-        showRecent(sr.records.slice(0, 9), 'The newest Astronomy Pictures of the Day, as published on NASA Science, newest first. Each day\'s picture is chosen by two astronomers.');
-        return;
-      }
-      APOD.recent(9).then(function (r) {
-        if (r.records && r.records.length) {
-          showRecent(r.records, 'From Astronomy Picture of the Day, the last ' + r.records.length + ' pictures, newest first. Each day\'s picture is chosen by two astronomers.');
-          return;
-        }
-        var why = 'Astronomy Picture of the Day could not be reached';
+      if (sr.records && sr.records.length) { showRecent(sr.records.slice(0, 8), ''); return; }
+      var apod = SRC.hasOwnApodKey() ? APOD.recent(8) : Promise.resolve({ records: [] });
+      apod.then(function (r) {
+        if (r.records && r.records.length) { showRecent(r.records, ''); return; }
         NASA.recent().then(function (n) {
           var list = (n.records || []).filter(function (x) { return x.cls === 'unstated' || x.cls === 'composite' || x.cls === 'enhanced' || x.cls === 'raw'; });
-          list = CORE.sortRecords(list, 'latest', NOW_Y).slice(0, 12);
-          if (!list.length) {
-            recentList = [];
-            $('recentNote').textContent = why + (n.error ? '. The NASA library did not answer either, so there is nothing new to show right now.' : '. The NASA library returned no recent sky images either.');
-            $('recentGrid').innerHTML = '';
-            return;
-          }
-          showRecent(list, why + '. Showing the newest sky images in the NASA Image and Video Library instead, by the date each was created.');
+          list = CORE.sortRecords(list, 'latest', NOW_Y).slice(0, 8);
+          if (!list.length) { recentList = []; $('recentGrid').innerHTML = ''; showRecent([], 'The image archives are not answering right now. Try again later.'); return; }
+          showRecent(list, 'Astronomy Picture of the Day is not answering, so these are the newest sky images from the NASA library.');
         });
       });
     });
@@ -284,9 +273,9 @@
         return '<a class="choice" href="' + objHref(e) + '"><span class="kicker">' + esc(catName(e.c)) + '</span><span class="choice-name">' + esc(e.n) + '</span><span class="choice-d">' + esc(e.d) + '</span></a>';
       }).join('');
     } else {
-      h += '<p class="muted">No object in the index has a similar name. Check the spelling, or look through the <a href="?index">index</a>.</p>';
+      h += '<p class="muted">Check the spelling, or look in the <a href="?index">A–Z list</a>.</p>';
     }
-    h += '<p class="textsearch"><a class="btn" href="' + buildQS({ q: q, text: 1 }) + '">Search NASA\'s archive for the words "' + esc(q) + '"</a> <span class="muted small">A plain text search. Results may not show the object you mean.</span></p>';
+    h += '<p class="textsearch"><a class="btn" href="' + buildQS({ q: q, text: 1 }) + '">Search the archives for "' + esc(q) + '" anyway</a></p>';
     $('objHead').innerHTML = h;
   }
 
@@ -301,25 +290,25 @@
     var h = '';
     if (e.freeText) {
       h += '<p class="kicker">Text search</p><h1 class="obj-name">' + esc(e.n) + '</h1>' +
-        '<p class="obj-d">This is not a name in the index, so the results are images whose title, keywords or description contain these words. They may not show what you mean.</p>';
+        '<p class="obj-d muted">Images whose text contains these words.</p>';
     } else {
       h += '<p class="kicker">' + (e.c ? '<a href="?browse=' + e.c + '">' + esc(catName(e.c)) + '</a>' : 'Catalogue designation') + '</p>';
       h += '<h1 class="obj-name">' + esc(e.n) + '</h1>';
       var aka = (e.a || []).filter(function (a) { return a !== e.n; });
-      if (aka.length) { h += '<p class="aka">Also called ' + aka.map(esc).join(', ') + '</p>'; }
+      if (aka.length) { h += '<p class="aka">' + aka.slice(0, 4).map(esc).join(' · ') + '</p>'; }
       h += '<p class="obj-d">' + esc(e.d) + '</p>';
       if (e.l) { h += '<p class="look"><span>Look for</span> ' + esc(e.l) + '</p>'; }
       if (e.o && e.o.length) {
         h += '<p class="objs"><span>Objects to find here</span> ' + e.o.map(function (id) { var x = CAT.BY_ID[id]; return x ? '<a href="' + objHref(x) + '">' + esc(x.n) + '</a>' : ''; }).filter(Boolean).join(' · ') + '</p>';
       }
       var rel = relatedLinks(e);
-      if (rel) { h += '<p class="rel"><span>Not what you meant?</span> ' + rel + '</p>'; }
+      if (rel) { h += '<p class="rel"><span>See also</span> ' + rel + '</p>'; }
     }
     $('objHead').innerHTML = h;
   }
   function renderFurther(e) {
     var name = e.freeText ? e.n : e.n;
-    $('further').innerHTML = '<h2>Look further</h2><p class="muted small">These archives have excellent images but no search that a web page may call directly, so this site does not search them. The links open their own search for "' + esc(name) + '".</p><p class="further-links">' +
+    $('further').innerHTML = '<p class="further-links"><span>Search "' + esc(name) + '" on</span>' +
       SRC.LINK_OUTS.map(function (L) { return '<a href="' + esc(L.url(name)) + '" target="_blank" rel="noopener noreferrer">' + esc(L.name) + '</a>'; }).join('') + '</p>';
   }
 
@@ -337,13 +326,15 @@
     renderFurther(entry);
     S.windows = makeWindows();
     S.src = { 'nasa-ivl': { state: 'loading', count: 0, ms: 0, error: null } };
-    SRC.oneShot.forEach(function (src) { S.src[src.id] = { state: 'loading', count: 0, ms: 0, error: null }; });
+    oneShots().forEach(function (src) { S.src[src.id] = { state: 'loading', count: 0, ms: 0, error: null }; });
     renderSources();
     $('grid').innerHTML = skeletons(8);
     // Every other source is asked once, all at the same time; results merge into one list as they arrive.
-    SRC.oneShot.forEach(function (src) { runOneShot(src); });
+    oneShots().forEach(function (src) { runOneShot(src); });
     loadNext();
   }
+  // The APOD service is asked only with the visitor's own key: its pictures already come through NASA Science.
+  function oneShots() { return SRC.oneShot.filter(function (x) { return x.id !== 'apod' || SRC.hasOwnApodKey(); }); }
   function runOneShot(src) {
     var tok = S.token, entry = S.entry;
     src.search(entry).then(function (r) {
@@ -493,13 +484,12 @@
   // A credit line can be long ("Image: NASA, ESA, CSA, STScI, …; Image Processing: …"); the card shows its start and the viewer shows it whole.
   function creditShort(c) { c = String(c).replace(/^\s*(Image|Credit|Credits|Photo)\s*:\s*/i, ''); return c.length > 90 ? c.slice(0, 88).replace(/[\s,;]+\S*$/, '') + '…' : c; }
   function card(r, i, withObject) {
-    var date = r.sortDate ? UI.fmtDate(r.sortDate) : 'No date given';
-    var mp = UI.fmtMP(r);
+    var date = r.sortDate ? UI.fmtDate(r.sortDate) : 'No date';
     return '<button type="button" class="card" data-i="' + i + '" data-id="' + esc(r.id) + '">' +
       '<span class="thumb"><img src="' + esc(UI.safeUrl(r.thumbUrl) || '') + '" alt="" loading="lazy" decoding="async"></span>' +
       '<span class="card-meta"><span class="card-title">' + esc(r.title) + '</span>' +
-      '<span class="card-sub"><span title="' + esc(r.sortDateLabel) + '">' + esc(date) + '</span> · ' + esc(r.sourceShort) + (mp ? ' · ' + esc(mp) : '') + '</span>' +
-      '<span class="card-credit"' + (r.credit ? ' title="' + esc(r.credit) + '"' : '') + '>' + (r.credit ? esc(creditShort(r.credit)) : 'Credit not given by the source') + '</span>' +
+      '<span class="card-sub"><span title="' + esc(r.sortDateLabel) + '">' + esc(date) + '</span> · ' + esc(r.sourceShort) + '</span>' +
+      '<span class="card-credit"' + (r.credit ? ' title="' + esc(r.credit) + '"' : '') + '>' + (r.credit ? esc(creditShort(r.credit)) : 'No credit given') + '</span>' +
       (badgeFor(r) ? '<span class="badges">' + badgeFor(r) + '</span>' : '') + '</span></button>';
   }
 
@@ -526,32 +516,18 @@
     $('count').textContent = S.entry ? (n ? n.toLocaleString('en-US') + ' image' + (n === 1 ? '' : 's') + more + (S.sort === 'latest' ? ', newest first' : '') : (S.loading || anyLoading() ? 'Searching…' : '')) : '';
   }
 
-  var SRC_NOTE = {
-    'nasa-science': 'newest 100 per name searched',
-    commons: 'agency and observatory files only',
-    apod: 'last 365 days'
-  };
   function renderSources() {
-    var h = '';
+    var parts = [], down = [];
     SRC.list.forEach(function (src) {
       var s = S.src[src.id];
       if (!s) { return; }
-      var txt, cls = 'st-' + s.state;
-      if (s.state === 'loading') { txt = 'searching…'; }
-      else if (s.state === 'error') { txt = s.error; }
-      else if (src.id === 'nasa-ivl') {
-        txt = s.count.toLocaleString('en-US') + ' image' + (s.count === 1 ? '' : 's') + ' loaded' + (s.ms ? ', ' + (s.ms / 1000).toFixed(1) + ' s' : '');
-        if (s.state === 'partial') { txt += '. Older years load as you scroll'; }
-        if (s.error) { txt += '. Some requests failed: ' + s.error; }
+      if (s.state === 'error') {
+        down.push('<span class="src st-error" title="' + esc(s.error || '') + '">' + esc(src.short) + ' did not answer <button type="button" class="linkbtn" data-retry="' + esc(src.id) + '">Try again</button></span>');
       } else {
-        txt = (s.count ? s.count + ' image' + (s.count === 1 ? '' : 's') : 'nothing new') + ' (' + SRC_NOTE[src.id] + ')';
-        if (s.error) { txt += '. Some requests failed: ' + s.error; }
+        parts.push('<span class="src st-' + s.state + '">' + esc(src.short) + (s.state === 'loading' ? ' searching…' : ' ' + s.count) + '</span>');
       }
-      h += '<p class="src ' + cls + '"><span class="src-name">' + esc(src.short) + '</span> <span class="src-txt">' + esc(txt) + '</span>' +
-        (s.state === 'error' ? ' <button type="button" class="btn small" data-retry="' + esc(src.id) + '">Try again</button>' : '') + '</p>';
     });
-    h += '<p class="src src-note small muted">Images that two sources share are shown once. Counts are images after that merge.</p>';
-    $('sourceStatus').innerHTML = h;
+    $('sourceStatus').innerHTML = (parts.length ? '<span class="src-lead">Sources</span>' + parts.join('') : '') + down.join('');
     Array.prototype.forEach.call($('sourceStatus').querySelectorAll('[data-retry]'), function (b) {
       b.addEventListener('click', function () { retrySource(b.getAttribute('data-retry')); });
     });
@@ -563,23 +539,20 @@
     var w = S.windows[0];
     $('loadMore').textContent = w ? 'Load images from ' + (w.from === 1920 ? 'before ' + (w.to + 1) : w.from + ' to ' + w.to) : 'Load older images';
     var t = '';
-    if (S.loading) { t = 'Loading images…'; }
-    else if (S.entry && !more && S.view.length) {
-      var s = S.src['nasa-ivl'];
-      t = 'That is everything the sources returned for this search.' + (s && s.capped ? ' In the NASA library, a few very busy years (' + s.capped.join(', ') + ') were cut to the first 600 results each.' : '');
-    }
+    if (S.loading) { t = 'Loading…'; }
+    else if (S.entry && !more && S.view.length > 12) { t = 'End of results'; }
     $('loadState').textContent = t;
   }
 
   function renderHidden() {
     var h = S.hidden, parts = [];
-    if (h.ill) { parts.push('<button type="button" class="linkbtn" data-show="ill">' + h.ill + ' artist illustration' + (h.ill === 1 ? '' : 's') + '</button>'); }
-    if (h.evt) { parts.push('<button type="button" class="linkbtn" data-show="evt">' + h.evt + ' event or facility photo' + (h.evt === 1 ? '' : 's') + '</button>'); }
+    if (h.ill) { parts.push('<button type="button" class="linkbtn" data-show="ill">' + h.ill + ' illustration' + (h.ill === 1 ? '' : 's') + '</button>'); }
+    if (h.evt) { parts.push('<button type="button" class="linkbtn" data-show="evt">' + h.evt + ' event photo' + (h.evt === 1 ? '' : 's') + '</button>'); }
     if (h.weak) { parts.push('<button type="button" class="linkbtn" data-show="weak">' + h.weak + ' weaker match' + (h.weak === 1 ? '' : 'es') + '</button>'); }
     var el = $('hiddenNote');
     if (!parts.length || !S.entry) { el.hidden = true; return; }
     el.hidden = false;
-    el.innerHTML = 'Hidden: ' + parts.join(', ') + '. Select one to show them.';
+    el.innerHTML = 'Not shown: ' + parts.join(', ');
   }
 
   function renderEmpty() {
@@ -598,7 +571,7 @@
     } else {
       var asked = SRC.list.filter(function (x) { return S.src[x.id] && S.src[x.id].state !== 'error'; }).map(function (x) { return x.short; });
       h = '<h2>No images found</h2><p>' + esc(asked.join(', ')) + (asked.length === 1 ? ' has' : ' have') + ' nothing for "' + esc(S.entry.n) + '"' + (down.length ? '. ' + esc(down.map(function (k) { return SRC.byId[k].short; }).join(', ')) + ' did not answer' : '') + '.</p>' +
-        '<p>Try another name for it, look through the <a href="?index">index</a>, or try the archives under "Look further".</p>';
+        '<p>Try another name, or look in the <a href="?index">A–Z list</a>.</p>';
     }
     el.innerHTML = h;
     el.hidden = false;
@@ -611,9 +584,9 @@
     var h = '';
     // toggles for hidden kinds
     h += '<fieldset class="facet"><legend>Also show</legend>' +
-      toggle('ill', 'Artist illustrations', S.f.ill, S.hidden.ill, 'Drawings, not photographs. Always labelled.') +
-      toggle('evt', 'Event and facility photos', S.f.evt, S.hidden.evt, 'People, hardware and buildings.') +
-      toggle('weak', 'Weaker matches', S.f.weak, S.hidden.weak, 'The object is only mentioned in passing.') + '</fieldset>';
+      toggle('ill', 'Artist illustrations', S.f.ill, S.hidden.ill) +
+      toggle('evt', 'Event and facility photos', S.f.evt, S.hidden.evt) +
+      toggle('weak', 'Weaker matches', S.f.weak, S.hidden.weak) + '</fieldset>';
     FACETS.forEach(function (F) {
       var counts = {};
       S.base.forEach(function (r) {
@@ -637,16 +610,16 @@
     h += '<fieldset class="facet"><legend>Minimum size</legend><select id="fMp" aria-label="Minimum image size">' +
       [[0, 'Any size'], [1, '1 megapixel or more'], [4, '4 megapixels or more'], [10, '10 megapixels or more'], [25, '25 megapixels or more']].map(function (o) {
         return '<option value="' + o[0] + '"' + (S.f.mp === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
-      }).join('') + '</select><p class="small muted">Images whose size the source does not give are hidden by this filter.</p></fieldset>';
+      }).join('') + '</select></fieldset>';
     h += '<fieldset class="facet"><legend>Year</legend><div class="years"><label><span>From</span><input id="fY1" type="number" inputmode="numeric" min="1920" max="' + NOW_Y + '" placeholder="1920" value="' + (S.f.y1 || '') + '"></label>' +
       '<label><span>To</span><input id="fY2" type="number" inputmode="numeric" min="1920" max="' + NOW_Y + '" placeholder="' + NOW_Y + '" value="' + (S.f.y2 || '') + '"></label></div>' +
-      '<p class="small muted">Uses each source\'s own date: release day for NASA Science, "date created" for the NASA library, the day featured for APOD, and the date written on the file for Commons.</p></fieldset>';
+      '</fieldset>';
     box.innerHTML = h;
     var n = activeCount();
     $('filterCount').hidden = !n; $('filterCount').textContent = n;
   }
   function toggle(id, label, on, n, help) {
-    return '<label class="opt tgl"><input type="checkbox" data-t="' + id + '"' + (on ? ' checked' : '') + '><span>' + esc(label) + '<small>' + esc(help) + '</small></span>' + (n ? '<span class="n">' + n + '</span>' : '') + '</label>';
+    return '<label class="opt tgl"><input type="checkbox" data-t="' + id + '"' + (on ? ' checked' : '') + '><span>' + esc(label) + '</span>' + (n ? '<span class="n">' + n + '</span>' : '') + '</label>';
   }
   function activeCount() {
     var n = 0;
@@ -738,11 +711,11 @@
     if (aboutDone) { return; }
     aboutDone = true;
     $('sourceList').innerHTML = '<dl class="srcs">' +
-      '<dt><a href="https://science.nasa.gov/" target="_blank" rel="noopener">NASA Science</a></dt><dd>NASA\'s main science site. Its image library holds the pictures released with each news story, including the newest Webb and Hubble releases, and every Astronomy Picture of the Day. The site asks for the newest 100 images for each name of your object. No key needed.</dd>' +
-      '<dt><a href="https://images.nasa.gov/" target="_blank" rel="noopener">NASA Image and Video Library</a></dt><dd>Searched for every object, newest years first, going back to 1920 as you scroll. No key needed. Gives the title, description, keywords, NASA centre, credit line, "date created" and image files up to the original.</dd>' +
-      '<dt><a href="https://commons.wikimedia.org/" target="_blank" rel="noopener">Wikimedia Commons</a></dt><dd>ESA, ESA/Hubble, ESA/Webb, ESO, NOIRLab and many observatories release their images under open licences, and copies are kept on Commons with the original credit, licence and a link to the release page. The site keeps only files credited to a space agency, observatory or mission, and leaves out personal uploads. When the same picture is also in a NASA source, the NASA copy is shown.</dd>' +
-      '<dt><a href="https://science.nasa.gov/apod/" target="_blank" rel="noopener">Astronomy Picture of the Day (APOD) service</a></dt><dd>Also asked for the last 365 days. It needs a NASA API key: see Settings. APOD pictures also come through NASA Science, so the site still has them when this service does not answer.</dd>' +
-      '<dt>ESA/Hubble, ESA/Webb, ESO and NOIRLab websites</dt><dd>Their own searches cannot be called from another web page, so they are linked under "Look further" on every result page.</dd></dl>';
+      '<dt><a href="https://science.nasa.gov/" target="_blank" rel="noopener">NASA Science</a></dt><dd>New Webb, Hubble and other NASA releases, and Astronomy Picture of the Day.</dd>' +
+      '<dt><a href="https://images.nasa.gov/" target="_blank" rel="noopener">NASA Image and Video Library</a></dt><dd>NASA\'s archive back to the 1920s.</dd>' +
+      '<dt><a href="https://commons.wikimedia.org/" target="_blank" rel="noopener">Wikimedia Commons</a></dt><dd>Open-licence releases from ESA, ESA/Hubble, ESA/Webb, ESO, NOIRLab and other observatories. Personal uploads are left out.</dd>' +
+      '<dt>ESA/Hubble, ESA/Webb, ESO, NOIRLab</dt><dd>Their own sites cannot be searched from here, so each results page links to them.</dd></dl>';
+    showKeyState();
   }
 
   /* ---------------- autocomplete ---------------- */
@@ -788,16 +761,12 @@
     });
   }
 
-  /* ---------------- settings ---------------- */
-  function openSettings() {
-    var m = $('settings');
+  /* ---------------- NASA key (About page) ---------------- */
+  function showKeyState() {
     var stored = null; try { stored = localStorage.getItem('ak:apodKey'); } catch (e) { /* ignore */ }
     $('keyInput').value = stored || '';
-    $('keyState').textContent = stored ? 'A personal key is saved in this browser.' : 'Using ' + (window.AK_CONFIG && window.AK_CONFIG.nasaApiKey !== 'DEMO_KEY' ? 'the key set in js/config.js' : 'DEMO_KEY') + '.';
-    m.hidden = false; document.documentElement.classList.add('v-open');
-    $('keyInput').focus();
+    $('keyState').textContent = stored ? 'Your key is saved in this browser.' : '';
   }
-  function closeSettings() { $('settings').hidden = true; document.documentElement.classList.remove('v-open'); $('openSettings').focus(); }
 
   /* ---------------- events ---------------- */
   function bind() {
@@ -813,7 +782,10 @@
       }
     });
     window.addEventListener('popstate', route);
-    document.addEventListener('click', function (e) { if (e.target === document.body && document.body.classList.contains('filters-open')) { closeFilters(); } });
+    document.addEventListener('click', function (e) {
+      if (!document.body.classList.contains('filters-open')) { return; }
+      if (e.target === document.body || (e.target.id === 'scrim')) { closeFilters(); }
+    });
 
     // opening cards (results grid and home "recent" strip)
     $('grid').addEventListener('click', function (e) {
@@ -892,22 +864,18 @@
     $('loadMore').addEventListener('click', function () { more(); });
     $('indexFilter').addEventListener('input', function () { buildIndex(this.value); });
 
-    // settings
-    $('openSettings').addEventListener('click', openSettings);
-    $('setClose').addEventListener('click', closeSettings);
+    // NASA key on the About page
     $('keySave').addEventListener('click', function () {
       var v = $('keyInput').value.trim();
-      if (v && !/^[A-Za-z0-9_-]{8,64}$/.test(v)) { $('keyState').textContent = 'That does not look like a NASA API key. Keys are letters and numbers, about 40 characters long.'; return; }
+      if (v && !/^[A-Za-z0-9_-]{8,64}$/.test(v)) { $('keyState').textContent = 'That does not look like a NASA key. Keys are letters and numbers, about 40 characters long.'; return; }
       SRC.setApodKey(v || null);
-      $('keyState').textContent = v ? 'Saved in this browser. Astronomy Picture of the Day will use your key.' : 'Cleared. Using DEMO_KEY.';
+      $('keyState').textContent = v ? 'Saved in this browser.' : 'Removed.';
       homeDone = false; S.key = null;
     });
-    $('keyClear').addEventListener('click', function () { SRC.setApodKey(null); $('keyInput').value = ''; $('keyState').textContent = 'Cleared. Using DEMO_KEY.'; homeDone = false; S.key = null; });
-    $('settings').addEventListener('click', function (e) { if (e.target === this) { closeSettings(); } });
+    $('keyClear').addEventListener('click', function () { SRC.setApodKey(null); $('keyInput').value = ''; $('keyState').textContent = 'Removed.'; homeDone = false; S.key = null; });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
-        if (!$('settings').hidden) { closeSettings(); }
-        else if (document.body.classList.contains('filters-open')) { closeFilters(); $('openFilters').focus(); }
+        if (document.body.classList.contains('filters-open')) { closeFilters(); $('openFilters').focus(); }
       }
       if (e.key === '/' && !VIEW.isOpen() && !/INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) {
         e.preventDefault();

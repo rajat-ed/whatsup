@@ -93,7 +93,7 @@
       timeout: sourceName + ' did not answer in time.',
       network: sourceName + ' could not be reached. Check the internet connection, or the source may be down.',
       server: sourceName + ' had a server error.',
-      rate: sourceName + ' says too many requests were made. Wait a while, or add your own NASA API key in Settings.',
+      rate: sourceName + ' says too many requests were made. Wait a while, or add your own NASA API key on the About page.',
       http: sourceName + ' refused the request (error ' + (r.status || '') + ').',
       parse: sourceName + ' sent a reply this site could not read.',
       'old-browser': 'This browser is too old to fetch images. Please update it.'
@@ -592,6 +592,10 @@
     oneShot: [NASA_SCIENCE, COMMONS, APOD],
     LINK_OUTS: LINK_OUTS,
     apodKey: apodKey,
+    hasOwnApodKey: function () {
+      try { if (LOCAL && LOCAL.getItem('ak:apodKey')) { return true; } } catch (e) { /* ignore */ }
+      return !!(CONFIG.nasaApiKey && CONFIG.nasaApiKey !== 'DEMO_KEY');
+    },
     setApodKey: function (k) {
       try { if (k) { LOCAL.setItem('ak:apodKey', k); } else { LOCAL.removeItem('ak:apodKey'); } } catch (e) { /* ignore */ }
       APOD._year = null;

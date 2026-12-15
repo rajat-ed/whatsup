@@ -97,13 +97,13 @@ The `tests` and `docs` folders are not needed by the site. They can be uploaded 
 
 ## NASA API key (for Astronomy Picture of the Day)
 
-Only the APOD service needs a key; NASA Science, the NASA library and Commons need none. APOD uses `DEMO_KEY` by default, which allows about 30 requests
+Only the APOD service needs a key; NASA Science, the NASA library and Commons need none. The site asks the APOD service directly only when you add your own key, because APOD posts also come through NASA Science. `DEMO_KEY` is the default, which allows about 30 requests
 an hour and 50 a day for each internet address. A whole school on one connection shares that.
 A free personal key from <https://api.nasa.gov> allows about 1,000 an hour.
 
 There are two places to put a key:
 
-- **In the site's Settings panel** (the Settings link at the top). The key is kept only in that
+- **On the site's About page**, under "NASA API key". The key is kept only in that
   browser (`localStorage`) and is never written into the site's files. This is the better
   choice for a personal key.
 - **In `js/config.js`**, by replacing `'DEMO_KEY'`. Every visitor then uses that key. On a

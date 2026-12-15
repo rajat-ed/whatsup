@@ -90,9 +90,9 @@ async function run() {
   check('home: "Designed by Rajat" in footer', /Designed by Rajat/.test(await p.textContent('footer')));
   check('home: 12 category tiles', (await p.$$('.cat')).length === 12);
   check('home: 3 picks', (await p.$$('.pick')).length === 3);
-  await p.waitForFunction(function () { return !/Loading/.test(document.getElementById('recentNote').textContent); }, null, { timeout: 30000 });
-  var note = await p.textContent('#recentNote');
-  check('home: newest APOD comes from NASA Science', /as published on NASA Science/.test(note), note);
+  await p.waitForSelector('#recentGrid .card:not(.skel)', { timeout: 30000 });
+  check('home: no explanation note above the latest pictures', await p.$eval('#recentNote', function (n) { return n.hidden; }));
+  check('home: no Settings button', !(await p.$('#openSettings')));
   var recentTitles = await p.$$eval('#recentGrid .card-title', function (l) { return l.map(function (x) { return x.textContent; }); });
   check('home: "Deep Andromeda" (APOD, 7 Dec 2026) is shown', recentTitles.indexOf('Deep Andromeda') === 0, recentTitles.join(' | '));
   await p.screenshot({ path: path.join(__dirname, 'shots/desktop-home.png') });
@@ -116,8 +116,10 @@ async function run() {
   check('Andromeda: recorded Spitzer image is shown', titles.indexOf('The Infrared Face of the Andromeda Galaxy') >= 0, titles.join(' | '));
   await p.waitForFunction(function () { return !/searching/.test(document.getElementById('sourceStatus').textContent); }, null, { timeout: 30000 });
   var status = await p.textContent('#sourceStatus');
-  check('source status names the failing source', /APOD[\s\S]*server error/.test(status) && /NASA Library/.test(status), status);
-  check('source status lists NASA Science and Commons', /NASA Science\s*\d+ image/.test(status) && /Commons\s*\d+ image/.test(status), status);
+  check('APOD service is not asked without a key (APOD comes through NASA Science)', !/APOD/.test(status), status);
+  check('source line lists NASA Science, NASA Library and Commons', /NASA Science\s*\d+/.test(status) && /NASA Library\s*\d+/.test(status) && /Commons\s*\d+/.test(status), status);
+  check('source line sits below the pictures', await p.evaluate(function () { return document.getElementById('grid').getBoundingClientRect().top < document.getElementById('sourceStatus').getBoundingClientRect().top; }));
+  check('desktop: filters start closed, results use the full width', !(await p.isVisible('#facetBox input')) && await p.isVisible('#openFilters'));
   check('Andromeda: newest first across sources (LOFAR 8 Dec, APOD 7 Dec, Webb 16 Nov 2026)',
     /LOFAR/.test(titles[0]) && titles[1] === 'Deep Andromeda' && titles[2] === 'AT 2025abao in the Andromeda Galaxy', titles.slice(0, 4).join(' | '));
   var subs = await p.$$eval('#grid .card-sub', function (l) { return l.slice(0, 3).map(function (x) { return x.textContent; }); });
@@ -180,7 +182,7 @@ async function run() {
   await p.waitForSelector('#grid .card:not(.skel)', { timeout: 30000 });
   await p.waitForFunction(function () { return !document.getElementById('hiddenNote').hidden; });
   var hidden = await p.textContent('#hiddenNote');
-  check('Europa: artist illustrations are hidden and counted', /artist illustration/.test(hidden), hidden);
+  check('Europa: artist illustrations are hidden and counted', /\d+ illustrations?/.test(hidden), hidden);
   var badges = await p.$$eval('#grid .badge', function (l) { return l.map(function (x) { return x.textContent; }); });
   check('Europa: no illustration cards by default', badges.indexOf('Artist illustration') < 0, badges.join(', '));
   check('Europa: diagram and simulation badges shown', badges.indexOf('Diagram or chart') >= 0 && badges.indexOf('Simulation or model') >= 0, badges.join(', '));
@@ -189,13 +191,17 @@ async function run() {
   var n1 = (await p.$$('#grid .card')).length;
   check('one click shows the illustrations, each labelled', n1 > n0 && (await p.$$('#grid .b-illustration')).length === n1 - n0, n0 + ' -> ' + n1);
   check('that choice is kept in the address', /ill=1/.test(p.url()), p.url());
+  await p.click('#openFilters');
+  await p.waitForTimeout(300);
   await p.check('#facetBox input[data-f="typ"][value="diagram"]');
+  await p.click('#closeFilters');
+  await p.waitForTimeout(300);
   var n2 = (await p.$$('#grid .card')).length;
   check('image type filter: only diagrams', n2 === 2, 'got ' + n2);
   check('filter kept in the address', /typ=diagram/.test(p.url()), p.url());
   await p.reload();
   await p.waitForSelector('#grid .card:not(.skel)', { timeout: 30000 });
-  check('reloading the address restores the filters', (await p.$$('#grid .card')).length === 2 && await p.isChecked('#facetBox input[data-f="typ"][value="diagram"]'));
+  check('reloading the address restores the filters', (await p.$$('#grid .card')).length === 2 && await p.isChecked('#facetBox input[data-f="typ"][value="diagram"]') && /Diagram/.test(await p.textContent('#activeFilters')));
   await p.click('#activeFilters [data-k="all"]');
   await p.selectOption('#sort', 'resolution');
   var firstTitle = await p.textContent('#grid .card .card-title');
@@ -232,6 +238,11 @@ async function run() {
   check('index filter finds Ursa Major by its Nepali name', /Ursa Major/.test(await p.textContent('#indexList')));
   await p.goto(BASE + '?about');
   check('about page has "Designed by Rajat"', /Designed by Rajat/.test(await p.textContent('#v-about')));
+  await p.fill('#keyInput', 'test-key-123');
+  await p.click('#keySave');
+  check('about page saves a NASA key in this browser', /Saved/.test(await p.textContent('#keyState')) && await p.evaluate(function () { return localStorage.getItem('ak:apodKey') === 'test-key-123'; }));
+  await p.click('#keyClear');
+  check('about page removes the key', await p.evaluate(function () { return !localStorage.getItem('ak:apodKey'); }));
   await ctx.close();
 
   /* ---------------- phone ---------------- */

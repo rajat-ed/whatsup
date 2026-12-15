@@ -10,7 +10,7 @@
     This is a static site, so any key written here can be read by anyone who opens the page.
     A NASA key is free and only limits how many requests can be made, so that is usually fine.
     If you prefer to keep it private, leave "DEMO_KEY" here and paste your key into the site's
-    Settings panel instead: it is then stored only in that browser.
+    About page instead: it is then stored only in that browser.
 */
 window.AK_CONFIG = {
   nasaApiKey: 'DEMO_KEY',

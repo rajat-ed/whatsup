@@ -212,12 +212,11 @@
     h += '<button type="button" class="btn" data-act="copy">Copy link</button>';
     h += '</div>';
 
-    h += '<section><h3>Where it comes from</h3><dl>';
+    h += '<section><h3>Source</h3><dl>';
     h += row('Source', link(src.homepage, rec.sourceName), true);
-    h += row('Record ID', rec.sourceRecordId);
     h += row(rec.sourceUrlIsFile ? 'Image file' : 'Source page', safeUrl(rec.sourceUrl) ? link(rec.sourceUrl, rec.sourceUrl.replace(/^https?:\/\//, '')) : null, true);
     (rec.otherPages || []).forEach(function (p) { h += row('Also see', link(p.url, p.name), true); });
-    h += row('Credit, as the source gives it', rec.credit);
+    h += row('Credit', rec.credit);
     if (rec.sourceId === 'nasa-ivl') {
       h += row('NASA centre', rec.center ? centerName(rec.center) : null);
       if (rec.photographer && rec.photographer !== rec.credit) { h += row('Photographer', rec.photographer); }
@@ -244,27 +243,20 @@
     if (rec.sortDateLabel) { note += (note ? ' ' : '') + 'Sorted by: ' + rec.sortDateLabel + '.'; }
     h += '</dl><p class="small muted">' + esc(note) + '</p></section>';
 
-    h += '<section><h3>About the image</h3><dl>';
+    h += '<section><h3>Image</h3><dl>';
     h += row('Image type', '<strong>' + esc(CORE.CLASS_LABEL[rec.cls]) + '</strong>. ' + esc(CORE.CLASS_HELP[rec.cls]) + (rec.cls !== 'unstated' ? ' <span class="muted">(' + esc(rec.clsBasis) + ')</span>' : ''), true);
     h += row('Light', rec.bands.length ? rec.bands.map(CORE.bandName).join(', ') : null);
     h += row('Mission or telescope', rec.missions.length ? rec.missions.map(CORE.missionName).join(', ') : null);
-    h += row('Instruments named in the text', rec.instruments.length ? rec.instruments.join(', ') : null);
     h += row('Size', fmtSize(rec) ? fmtSize(rec) + ' (' + fmtMP(rec) + ')' : null);
     h += row('Original file', rec.format ? rec.format.toUpperCase() + (rec.bytes ? ', ' + fmtBytes(rec.bytes) : '') : null);
-    if (rec.keywords && rec.keywords.length) { h += row('Keywords', rec.keywords.slice(0, 20).join(', ')); }
     h += '</dl></section>';
 
-    if (V.objectName) {
-      h += '<section><h3>Why it is shown for ' + esc(V.objectName) + '</h3><p>' + esc(rec.matchBasis || '') +
-        (rec.relevance != null ? ' <span class="muted">(match strength ' + Math.round(rec.relevance * 100) + ' out of 100)</span>' : '') + '</p></section>';
-    }
-
     if (rec.description) {
-      h += '<section><h3>Description from the source</h3><div class="vi-desc">' +
+      h += '<section><h3>Description</h3><div class="vi-desc">' +
         esc(rec.description).split(/\n{2,}|\r\n\r\n/).map(function (p) { return '<p>' + p + '</p>'; }).join('') + '</div></section>';
     }
 
-    h += '<section><h3>Using this image</h3><p>' + esc(rec.rights.text) + '</p>' +
+    h += '<section><h3>Using it</h3><p>' + esc(rec.rights.text) + '</p>' +
       (safeUrl(rec.rights.url) ? '<p>' + link(rec.rights.url, rec.rights.linkName || (rec.sourceId === 'apod' ? 'APOD home page' : 'NASA image use guidelines')) + '</p>' : '') + '</section>';
     info.innerHTML = h;
   }
