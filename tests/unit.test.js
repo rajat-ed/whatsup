@@ -393,5 +393,28 @@ test('real captions: nebula and deep-field pictures are inside, sky views stay (
   assert(!w.inside && w.score >= 0.5, JSON.stringify(w));
 });
 
+console.log('Planets and other worlds: the picture must be of the object');
+function rr(title, desc, id) { return CORE.relevance({ title: title, description: desc || '', keywords: [] }, CAT.BY_ID[id]); }
+test('"light-years from Earth" does not make a galaxy picture a picture of Earth', function () {
+  assert(rr('CW Leonis Plows Ahead', 'The carbon star CW Leonis, about 400 light-years from Earth, ploughs through space.', 'earth').score < 0.5);
+  assert(rr('Galactic Center from Roman Space Telescope', 'A view of the centre of our galaxy, 26,000 light-years away from Earth.', 'earth').score < 0.5);
+  assert.strictEqual(rr('NASA\'s Europa Clipper Captures Earth in Infrared During Flyby', '', 'earth').score, 1);
+});
+test('"Saturn\'s moon Enceladus" is not a picture of the Moon', function () {
+  assert(rr('Enceladus in Silhouette', 'Saturn\'s moon Enceladus seen against the rings.', 'moon').score < 0.5);
+});
+test('a caption that names many planets is an overview, not a picture of one of them', function () {
+  assert(rr('View of the inner Solar System', 'View of the inner Solar System with a glowing Sun near the center and the orbits of Mercury, Venus, Earth and Mars.', 'mercury').score < 0.5);
+});
+test('hardware and facility photos are labelled as events, whatever the source', function () {
+  var r = CORE.enrich ? CORE.enrich({ title: 'Technicians Prepare Electra-Lite Radio for NASA\'s Perseverance', description: '' }) : null;
+  var c = CORE.classify({ title: 'Technicians Prepare Electra-Lite Radio for NASA\'s Perseverance', description: '' });
+  assert.strictEqual(c.cls, 'event');
+});
+test('"Light-minute definition" and solar-system paths are diagrams', function () {
+  assert.strictEqual(CORE.classify({ title: 'Light-minute definition', description: '' }).cls, 'diagram');
+  assert.strictEqual(CORE.classify({ title: 'A view of the solar system showing a line tracing the path of the Lucy spacecraft', description: '' }).cls, 'diagram');
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

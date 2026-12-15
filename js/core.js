@@ -158,11 +158,20 @@
 
   /* ---------------- relevance ---------------- */
   // Returns { score 0..1, basis } for one normalised record against one object.
+  // Phrases that use a body as a yardstick or a viewpoint, not as the subject of the picture.
+  var YARDSTICK = {
+    earth: /\b(?:(?:light-?years?|miles|kilometers|kilometres|km|away|far|distance) (?:away )?from Earth|from Earth|(?:to|toward|towards|than|like|near|around|orbiting|beyond|from) (?:the )?Earth|Earth[- ](?:like|sized?|mass(?:es)?|based|bound|facing|orbit(?:ing)?|analog|twin|observ\w*|time|days?|years?)|near-Earth|Earth['’]s (?:moon|orbit|sky|atmosphere above)|on Earth|of Earth['’]s (?:mass|size)|Earth (?:masses|radii)|Sun-Earth|Earth-Moon)\b/gi,
+    sun: /\b(?:Sun-like|like (?:our|the) Sun|than (?:our|the) Sun|(?:our|the) Sun['’]s (?:mass|size)|solar masses?|times (?:the|our) (?:mass|size) of (?:the|our) Sun|from the Sun|around the Sun|orbits? (?:the|our) Sun|(?:with|near) a glowing Sun)\b/gi,
+    moon: /\b(?:moons? of (?:Jupiter|Saturn|Uranus|Neptune|Mars|Pluto)|(?:Jupiter|Saturn|Uranus|Neptune|Mars|Pluto)['’]s (?:\w+ )?moons?|(?:icy|small|tiny|inner|outer|ocean) moons?)\b/gi,
+    jupiter: /\b(?:Jupiter[- ](?:like|sized?|mass(?:es)?)|(?:times|than) (?:the mass of )?Jupiter|hot Jupiters?|Jupiter masses)\b/gi
+  };
   function relevance(rec, entry) {
     if (entry.con) { return constellationRelevance(rec, entry); }
     var title = rec.title || '';
     var kw = (rec.keywords || []).join(' | ');
     var desc = rec.description || '';
+    var yard = YARDSTICK[entry.id];
+    if (yard) { title = title.replace(yard, ' '); desc = desc.replace(yard, ' '); }
     var early = desc.slice(0, 320);
     var terms = matchTerms(entry);
     if (entry.freeText) {
@@ -181,8 +190,16 @@
       else if (re.test(early) && res.score < 0.6) { res = { score: 0.6, basis: 'Named early in the description ("' + terms[i] + '")' }; }
       else if (re.test(desc) && res.score < 0.3) { res = { score: 0.3, basis: 'Mentioned later in the description' }; }
     }
+    // A caption that walks through many planets ("the inner Solar System with Mercury, Venus, Earth...")
+    // is an overview, not a picture of any one of them.
+    if (res.score > 0.4 && res.score < 1) {
+      var bodies = (early.match(BODY_RE) || []).map(function (b) { return b.toLowerCase(); });
+      var distinct = bodies.filter(function (b, i) { return bodies.indexOf(b) === i; });
+      if (distinct.length >= 4) { res = { score: 0.4, basis: 'One of ' + distinct.length + ' worlds named in the description' }; }
+    }
     return excluded(rec, entry, res);
   }
+  var BODY_RE = /\b(?:Mercury|Venus|Earth|Mars|Jupiter|Saturn|Uranus|Neptune|Pluto|Ceres)\b/g;
   /* A constellation is a pattern of stars on the sky. Most archive images that mention one are
      pictures of a galaxy or nebula that happens to lie inside its borders ("NGC 3949 in Ursa Major").
      Those are kept apart (inside: true) so the constellation's own results show the star pattern:
@@ -287,7 +304,7 @@
   var CLASS_RULES = [
     { id: 'illustration', re: /\bartist['’]?s? (?:concept|conception|impression|rendering|illustration|depiction)|\billustration\b|\billustrated\b|\bconcept art\b|\bartwork\b|\brendering\b|\banimation still\b|\bartist concept\b|\(artist/i },
     { id: 'simulation', re: /\bsimulat(?:ion|ed)\b|\banimation\b|\bcomputer[- ]generated\b|\bcomputer model\b|\bvisualization\b|\bvisualisation\b|\bmodel(?:ed|led)? (?:of|showing)\b/i },
-    { id: 'diagram', re: /\b(?:this|the) (?:graphic|chart|diagram|infographic|plot|graph|map) (?:shows|illustrates|depicts|compares)|\bdiagram\b|\binfographic\b|\bspectrum\b|\btransmission spectrum\b/i },
+    { id: 'diagram', re: /\b(?:this|the) (?:graphic|chart|diagram|infographic|plot|graph|map) (?:shows|illustrates|depicts|compares)|\bdiagram\b|\binfographic\b|\bspectrum\b|\btransmission spectrum\b|\b(?:light-(?:second|minute|hour|year)|astronomical unit) definition\b|\bline tracing\b|\bpath of the\b|\b(?:view|map) of the (?:inner |outer |whole )?solar system\b|\bsolar system (?:with a glowing sun|showing)\b|\bto scale\b|\bsize comparison\b|\borbit(?:al)? (?:diagram|path|plot)\b|\b\d{4} [A-Z]{2}\d* orbit\b|^[^.]{0,40}\borbit$/i },
     { id: 'composite', re: /\bcomposite\b|\bmosaic\b|\bcombin(?:es|ed|ing) (?:data|images|observations)|\bstitched\b|\bmulti-?wavelength\b/i },
     { id: 'enhanced', re: /\bfalse[- ]colou?r\b|\benhanced[- ]colou?r\b|\bcolou?rized\b|\brepresentative colou?r\b|\bcolou?r[- ]enhanced\b|\bcolou?r-coded\b|\bexaggerated colou?r\b/i },
     { id: 'raw', re: /\braw image\b|\bunprocessed\b/i }
@@ -319,6 +336,7 @@
   };
 
   var EVENT_RE = /\b(?:astronauts?|press conference|news conference|briefing|ceremony|employees|engineers? (?:and|work|inspect)|technicians?|clean ?room|test stand|launch pad|liftoff|lifts off|rollout|mock-?up|the media and guests|is seen on (?:a|the) screen|on display|exhibit|audience|attendees|speaks|speaking|unveils|signing|visitors|panel discussion|town hall|award|students|interns?|workshop|employee|crew members?|spacesuit|integration and testing|vibration test|acoustic test)\b/i;
+  var HARDWARE_RE = /\b(?:technicians?|engineers?|clean ?room|test stand|launch pad|liftoff|lifts off|rollout|mock-?up|integration and testing|vibration test|thermal vacuum|acoustic test|assembly|assembled|being prepared|prepare[sd]?|shipping|unboxing|installed|installation|crane|team members|press kit|logo|mission patch)\b/i;
   var EVENT_CENTERS = { HQ: 1, KSC: 1, JSC: 1, AFRC: 1, GRC: 1, LARC: 1, MSFC: 1, SSC: 1, ARC: 1, WSTF: 1, MAF: 1 };
 
   function classify(rec) {
@@ -339,6 +357,8 @@
       var m2 = SELF_RULES[j].re.exec(rest);
       if (m2) { return { cls: SELF_RULES[j].id, basis: 'Source text says "' + m2[0].trim() + '"' }; }
     }
+    var hw = HARDWARE_RE.exec(title);
+    if (hw) { return { cls: 'event', basis: 'Title says "' + hw[0] + '": a photo of hardware or people, not of the sky' }; }
     var ev = EVENT_RE.exec(title + ' \n ' + first);
     var center = String(rec.center || '').toUpperCase();
     if (ev && (EVENT_CENTERS[center] || rec.photographer)) {

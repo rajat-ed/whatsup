@@ -16,6 +16,8 @@
   var NASA = SRC.byId['nasa-ivl'], APOD = SRC.byId.apod, SCIENCE = SRC.byId['nasa-science'];
   var PAGE = 48;           // cards added per step
   var THRESHOLD = 0.5;     // relevance needed to be shown without "weaker matches"
+  var STRONG = 0.9;        // named in the title or keywords
+  var ENOUGH_STRONG = 12;  // with this many strong matches, description-only mentions wait under "weaker matches"
   function $(id) { return document.getElementById(id); }
   function catName(id) { for (var i = 0; i < CAT.CATEGORIES.length; i++) { if (CAT.CATEGORIES[i].id === id) { return CAT.CATEGORIES[i].name; } } return ''; }
   function objHref(e) { return '?o=' + encodeURIComponent(e.id); }
@@ -429,6 +431,9 @@
   /* ---------------- filtering ---------------- */
   function hiddenReason(r) {
     if (r.relevance < THRESHOLD && !S.f.weak) { return 'weak'; }
+    // With plenty of images that name the object in their title or keywords, the ones that only
+    // mention it in the description are moved to "weaker matches".
+    if (r.relevance < STRONG && S.strongCount >= ENOUGH_STRONG && !S.f.weak && S.entry && !S.entry.con) { return 'weak'; }
     if (r.inside && !S.f.inside) { return 'inside'; }
     if (r.cls === 'illustration' && !S.f.ill) { return 'ill'; }
     if (r.cls === 'event' && !S.f.evt) { return 'evt'; }
@@ -458,7 +463,8 @@
   }
 
   function applyAndRender(appendOnly) {
-    var hidden = { weak: 0, ill: 0, evt: 0, inside: 0 }, base = [];
+    var hidden = { weak: 0, ill: 0, evt: 0, inside: 0, dia: 0 }, base = [];
+    S.strongCount = S.all.filter(function (r) { return r.relevance >= STRONG && !r.inside && r.cls !== 'illustration' && r.cls !== 'event'; }).length;
     S.all.forEach(function (r) { var h = hiddenReason(r); if (h) { hidden[h]++; } else { base.push(r); } });
     S.base = base;
     S.hidden = hidden;
@@ -562,7 +568,7 @@
     var el = $('empty');
     if (!S.entry || S.view.length || S.loading || anyLoading() || S.windows.length && !S.failed) { el.hidden = true; return; }
     var h;
-    var hd = S.hidden || { ill: 0, evt: 0, weak: 0, inside: 0 }, nHidden = hd.ill + hd.evt + hd.weak + (hd.inside || 0);
+    var hd = S.hidden || { ill: 0, evt: 0, weak: 0, inside: 0, dia: 0 }, nHidden = hd.ill + hd.evt + hd.weak + (hd.inside || 0) + (hd.dia || 0);
     var nFiltered = S.base ? S.base.length : 0;
     var down = Object.keys(S.src).filter(function (k) { return S.src[k].state === 'error'; });
     if (!S.all.length && down.length === Object.keys(S.src).length) {
