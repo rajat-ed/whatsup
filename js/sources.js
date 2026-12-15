@@ -550,9 +550,10 @@
     homepage: 'https://commons.wikimedia.org/wiki/Category:Astronomy',
     api: 'https://commons.wikimedia.org/w/api.php',
 
-    url: function (term, sort) {
+    // raw: a ready search string (used for constellations); otherwise the term is searched as one phrase.
+    url: function (term, sort, raw) {
       return this.api + '?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=50' +
-        '&gsrsearch=' + encodeURIComponent('"' + term.replace(/"/g, '') + '" filetype:bitmap') +
+        '&gsrsearch=' + encodeURIComponent(raw || ('"' + term.replace(/"/g, '') + '" filetype:bitmap')) +
         (sort ? '&gsrsort=' + sort : '') +
         '&prop=imageinfo&iiprop=url%7Csize%7Cmime%7Ctimestamp%7Cextmetadata&iiurlwidth=640' +
         '&iiextmetadatafilter=' + encodeURIComponent('Artist|Credit|LicenseShortName|UsageTerms|LicenseUrl|DateTimeOriginal|ImageDescription|ObjectName');
@@ -560,8 +561,11 @@
 
     normalize: function (p) {
       var ii = p && p.imageinfo && p.imageinfo[0];
-      if (!ii || !/^image\/(jpeg|png|gif|webp|tiff)$/.test(ii.mime || '')) { return null; }
-      if (Math.max(ii.width || 0, ii.height || 0) < 500) { return null; }
+      if (!ii) { return null; }
+      // SVG is kept only for the IAU constellation charts; Commons serves them as PNG previews.
+      var iauChart = ii.mime === 'image/svg+xml' && / IAU\.svg$/i.test(String(p.title || ''));
+      if (!iauChart && !/^image\/(jpeg|png|gif|webp|tiff)$/.test(ii.mime || '')) { return null; }
+      if (!iauChart && Math.max(ii.width || 0, ii.height || 0) < 500) { return null; }
       var em = ii.extmetadata || {};
       function v(k) { return em[k] && em[k].value != null ? String(em[k].value) : ''; }
       var artist = stripHtml(v('Artist'));
@@ -574,6 +578,7 @@
       var from = /href="(https:\/\/[^"\s<>]+)"/i.exec(creditHtml);
       var fromUrl = from ? decodeEntities(from[1]) : null;
       var title = stripHtml(v('ObjectName')) || String(p.title || '').replace(/^File:/, '').replace(/\.[a-z0-9]{3,4}$/i, '');
+      if (iauChart) { title = String(p.title || '').replace(/^File:/, '').replace(/ IAU\.svg$/i, '') + ' star chart (IAU and Sky & Telescope)'; }
       var rawDate = stripHtml(v('DateTimeOriginal'));
       var given = parseLooseDate(v('DateTimeOriginal'));
       var uploaded = ii.timestamp ? ii.timestamp.slice(0, 10) : null;
@@ -618,9 +623,9 @@
       return enrich(rec);
     },
 
-    query: function (term, sort) {
+    query: function (term, sort, raw) {
       var self = this, t0 = Date.now();
-      return getJSON(this.url(term, sort), { store: SESSION, maxAge: 1800000, timeout: 15000 }).then(function (r) {
+      return getJSON(this.url(term, sort, raw), { store: SESSION, maxAge: 1800000, timeout: 15000 }).then(function (r) {
         if (!r.ok) { return { error: errorText(r, 'Wikimedia Commons'), errorKind: r.kind, records: [], ms: Date.now() - t0 }; }
         if (r.data && r.data.error) { return { error: 'Wikimedia Commons refused the search.', errorKind: 'http', records: [], ms: Date.now() - t0 }; }
         var pages = (r.data && r.data.query && r.data.query.pages) || {};
@@ -631,9 +636,18 @@
 
     // For the object's main name: the 50 newest files and the 50 best matches; for a second name, the 50 best matches.
     search: function (entry) {
-      var self = this, terms = termsOf(entry, 2);
-      var reqs = [this.query(terms[0], 'create_timestamp_desc'), this.query(terms[0], null)];
-      if (terms[1]) { reqs.push(this.query(terms[1], null)); }
+      var self = this, terms = termsOf(entry, 2), reqs;
+      if (entry.con) {
+        // A constellation: wide-field photos of the pattern, its asterism, and the IAU star chart.
+        var nm = entry.n.replace(/"/g, '');
+        var q1 = '"' + nm + '" constellation filetype:bitmap';
+        reqs = [this.query(nm, 'create_timestamp_desc', q1), this.query(nm, null, q1),
+          this.query(nm, null, 'intitle:"' + nm + '" intitle:IAU filetype:drawing')];
+        if (entry.pat) { reqs.push(this.query(entry.pat, null, '"' + entry.pat.replace(/"/g, '') + '" filetype:bitmap')); }
+      } else {
+        reqs = [this.query(terms[0], 'create_timestamp_desc'), this.query(terms[0], null)];
+        if (terms[1]) { reqs.push(this.query(terms[1], null)); }
+      }
       return Promise.all(reqs).then(function (all) {
         var recs = [], err = null, kind = null, ms = 0, ok = 0;
         all.forEach(function (r) { ms = Math.max(ms, r.ms || 0); if (r.error) { err = r.error; kind = r.errorKind; } else { ok++; recs = recs.concat(r.records); } });

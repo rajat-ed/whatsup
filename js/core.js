@@ -159,6 +159,7 @@
   /* ---------------- relevance ---------------- */
   // Returns { score 0..1, basis } for one normalised record against one object.
   function relevance(rec, entry) {
+    if (entry.con) { return constellationRelevance(rec, entry); }
     var title = rec.title || '';
     var kw = (rec.keywords || []).join(' | ');
     var desc = rec.description || '';
@@ -182,6 +183,70 @@
     }
     return excluded(rec, entry, res);
   }
+  /* A constellation is a pattern of stars on the sky. Most archive images that mention one are
+     pictures of a galaxy or nebula that happens to lie inside its borders ("NGC 3949 in Ursa Major").
+     Those are kept apart (inside: true) so the constellation's own results show the star pattern:
+     wide-field photos, star charts and sky views. */
+  var DSO_DESIGNATION = /(?:^|[^A-Za-z0-9])(?:NGC|IC|UGC|PGC|MCG|Arp|Abell|ACO|Hickson|HCG|ESO|SDSS|2MASS|WISEA?|Mrk|Markarian|Sh ?2|LDN|LBN|vdB|Barnard|HD|HIP|HR|TOI|Kepler|WASP|GJ|Gliese|Messier|M)\s?-?\d/;
+  var DSO_WORD = /\b(?:galax(?:y|ies)|galactic|nebulae?|cluster|quasars?|supernova|remnant|deep field|black hole|exoplanets?|planetary|planet|comet|asteroid|meteorite|jets?|pulsar|magnetar|protostar|outflow|disk|bubble|pillars?|star[- ]forming|stellar nursery|dwarf|binary|variable star|transient|burst|lens(?:ing)?|triplet|quartet|quintet|sextet|supergiant|red giant|white dwarf|neutron star)\b/i;
+  var PATTERN_WORD = /\b(?:constellations?|asterism|star (?:chart|map|pattern)s?|sky ?(?:chart|map)|night sky|all[- ]sky|stars of|rises?|rising|setting|over (?:the|a|an)|above (?:the|a|an)|skyline|horizon|landscape|time-?lapse)\b/i;
+  var memberCache = {};
+  // Catalog objects that lie inside this constellation. stars: true keeps its bright stars,
+  // which belong in a picture of the pattern; stars: false gives only galaxies, nebulae, clusters.
+  function membersOf(entry, stars) {
+    var ck = entry.id + (stars ? '|s' : '|o');
+    if (memberCache[ck]) { return memberCache[ck]; }
+    var key = entry.id.replace(/^c_/, ''), names = [];
+    var ents = (CAT && CAT.ENTRIES) || [];
+    ents.forEach(function (o) {
+      if (o.con || (!stars && o.c === 'stars')) { return; }
+      if (o.k === key || (entry.o || []).indexOf(o.id) >= 0) { names = names.concat([o.n], o.a || []); }
+    });
+    memberCache[ck] = names.filter(function (n) { return n && n.length > 2; });
+    return memberCache[ck];
+  }
+  function constellationNames(entry) {
+    return [entry.n].concat((entry.a || []).filter(function (a) { return !/^the\s/i.test(a); }));
+  }
+  function firstMatch(list, text) {
+    for (var i = 0; i < list.length; i++) { if (termRegex(list[i]).test(text)) { return list[i]; } }
+    return null;
+  }
+  function constellationRelevance(rec, entry) {
+    var title = rec.title || '';
+    var kw = (rec.keywords || []).join(' | ');
+    var desc = rec.description || '';
+    var first = firstSentence(desc);
+    var names = constellationNames(entry);
+    var named = firstMatch(names, title);
+    var objMember = firstMatch(membersOf(entry, false), title);
+    var anyMember = objMember || firstMatch(membersOf(entry, true), title);
+    var designation = DSO_DESIGNATION.test(title);
+    var objectTitle = designation || DSO_WORD.test(title) || !!objMember;
+    var patternTitle = PATTERN_WORD.test(title);
+    var mentioned = function () { return !!named || !!firstMatch(names, kw + ' ' + desc); };
+    var inside = function (what) { return { score: 0.6, basis: 'An object inside ' + entry.n + (what ? ' (' + what + ')' : ''), inside: true }; };
+    var res = { score: 0, basis: 'No mention found' };
+    if (named && !designation && (!objectTitle || patternTitle)) {
+      // "Ursa Major", "The Big Dipper over Annapurna", "Orion rising": the pattern itself.
+      res = { score: 1, basis: 'Named in the title ("' + named + '")' };
+    } else if (named || objectTitle || anyMember) {
+      // "Orion Nebula", "Spiral Galaxy NGC 3949", "Betelgeuse": something inside it, not the pattern.
+      if (mentioned()) { res = inside(anyMember); }
+    } else {
+      var objFirst = (DSO_DESIGNATION.test(first) || DSO_WORD.test(first)) && !PATTERN_WORD.test(first);
+      var kwName = firstMatch(names, kw), firstName = firstMatch(names, first);
+      if (kwName || firstName) {
+        res = objFirst ? inside(null)
+          : kwName ? { score: 0.9, basis: 'Listed in the source\'s keywords ("' + kwName + '")' }
+          : { score: 0.6, basis: 'Named in the first sentence ("' + firstName + '")' };
+      } else if (firstMatch(names, desc)) {
+        res = { score: 0.3, basis: 'Mentioned later in the description' };
+      }
+    }
+    return excluded(rec, entry, res);
+  }
+
   function excluded(rec, entry, res) {
     if (!entry.x || !res.score) { return res; }
     var hay = (rec.title || '') + ' | ' + (rec.keywords || []).join(' | ') + ' | ' + (rec.description || '').slice(0, 240);

@@ -63,7 +63,7 @@
     FACETS.forEach(function (F) { S.f[F.id] = p[F.id] ? p[F.id].split(',').filter(Boolean) : []; });
     S.f.mp = +p.mp || 0;
     S.f.y1 = +p.y1 || 0; S.f.y2 = +p.y2 || 0;
-    S.f.ill = p.ill === '1'; S.f.evt = p.evt === '1'; S.f.weak = p.weak === '1';
+    S.f.ill = p.ill === '1'; S.f.evt = p.evt === '1'; S.f.weak = p.weak === '1'; S.f.inside = p.inside === '1';
     S.sort = /^(latest|oldest|resolution|relevance|source)$/.test(p.sort || '') ? p.sort : 'latest';
   }
   function filterParams() {
@@ -75,6 +75,7 @@
     if (S.f.ill) { o.ill = 1; }
     if (S.f.evt) { o.evt = 1; }
     if (S.f.weak) { o.weak = 1; }
+    if (S.f.inside) { o.inside = 1; }
     if (S.sort !== 'latest') { o.sort = S.sort; }
     return o;
   }
@@ -417,7 +418,7 @@
 
   function addRecords(recs) {
     var e = S.entry;
-    recs.forEach(function (r) { var rel = CORE.relevance(r, e); r.relevance = rel.score; r.matchBasis = rel.basis; });
+    recs.forEach(function (r) { var rel = CORE.relevance(r, e); r.relevance = rel.score; r.matchBasis = rel.basis; r.inside = !!rel.inside; });
     S.all = CORE.dedupe(S.all.concat(recs));
     var counts = {};
     S.all.forEach(function (r) { counts[r.sourceId] = (counts[r.sourceId] || 0) + 1; });
@@ -428,6 +429,7 @@
   /* ---------------- filtering ---------------- */
   function hiddenReason(r) {
     if (r.relevance < THRESHOLD && !S.f.weak) { return 'weak'; }
+    if (r.inside && !S.f.inside) { return 'inside'; }
     if (r.cls === 'illustration' && !S.f.ill) { return 'ill'; }
     if (r.cls === 'event' && !S.f.evt) { return 'evt'; }
     return null;
@@ -456,7 +458,7 @@
   }
 
   function applyAndRender(appendOnly) {
-    var hidden = { weak: 0, ill: 0, evt: 0 }, base = [];
+    var hidden = { weak: 0, ill: 0, evt: 0, inside: 0 }, base = [];
     S.all.forEach(function (r) { var h = hiddenReason(r); if (h) { hidden[h]++; } else { base.push(r); } });
     S.base = base;
     S.hidden = hidden;
@@ -546,6 +548,7 @@
 
   function renderHidden() {
     var h = S.hidden, parts = [];
+    if (h.inside && S.entry) { parts.push('<button type="button" class="linkbtn" data-show="inside">' + h.inside + ' image' + (h.inside === 1 ? '' : 's') + ' of objects inside ' + esc(S.entry.n) + '</button>'); }
     if (h.ill) { parts.push('<button type="button" class="linkbtn" data-show="ill">' + h.ill + ' illustration' + (h.ill === 1 ? '' : 's') + '</button>'); }
     if (h.evt) { parts.push('<button type="button" class="linkbtn" data-show="evt">' + h.evt + ' event photo' + (h.evt === 1 ? '' : 's') + '</button>'); }
     if (h.weak) { parts.push('<button type="button" class="linkbtn" data-show="weak">' + h.weak + ' weaker match' + (h.weak === 1 ? '' : 'es') + '</button>'); }
@@ -559,7 +562,7 @@
     var el = $('empty');
     if (!S.entry || S.view.length || S.loading || anyLoading() || S.windows.length && !S.failed) { el.hidden = true; return; }
     var h;
-    var hd = S.hidden || { ill: 0, evt: 0, weak: 0 }, nHidden = hd.ill + hd.evt + hd.weak;
+    var hd = S.hidden || { ill: 0, evt: 0, weak: 0, inside: 0 }, nHidden = hd.ill + hd.evt + hd.weak + (hd.inside || 0);
     var nFiltered = S.base ? S.base.length : 0;
     var down = Object.keys(S.src).filter(function (k) { return S.src[k].state === 'error'; });
     if (!S.all.length && down.length === Object.keys(S.src).length) {
@@ -584,6 +587,7 @@
     var h = '';
     // toggles for hidden kinds
     h += '<fieldset class="facet"><legend>Also show</legend>' +
+      (S.entry.con ? toggle('inside', 'Objects inside ' + S.entry.n, S.f.inside, S.hidden.inside) : '') +
       toggle('ill', 'Artist illustrations', S.f.ill, S.hidden.ill) +
       toggle('evt', 'Event and facility photos', S.f.evt, S.hidden.evt) +
       toggle('weak', 'Weaker matches', S.f.weak, S.hidden.weak) + '</fieldset>';
@@ -625,7 +629,7 @@
     var n = 0;
     FACETS.forEach(function (F) { n += S.f[F.id].length; });
     if (S.f.mp) { n++; } if (S.f.y1 || S.f.y2) { n++; }
-    if (S.f.ill) { n++; } if (S.f.evt) { n++; } if (S.f.weak) { n++; }
+    if (S.f.ill) { n++; } if (S.f.evt) { n++; } if (S.f.weak) { n++; } if (S.f.inside) { n++; }
     return n;
   }
   function renderActive() {
@@ -638,6 +642,7 @@
     if (S.f.ill) { chips.push({ k: 'ill', t: 'Showing illustrations' }); }
     if (S.f.evt) { chips.push({ k: 'evt', t: 'Showing event photos' }); }
     if (S.f.weak) { chips.push({ k: 'weak', t: 'Showing weaker matches' }); }
+    if (S.f.inside) { chips.push({ k: 'inside', t: 'Showing objects inside' }); }
     $('activeFilters').innerHTML = chips.map(function (c) {
       return '<button type="button" class="chip" data-k="' + c.k + '" data-v="' + esc(c.v || '') + '" aria-label="Remove filter ' + esc(c.t) + '">' + esc(c.t) + ' <span aria-hidden="true">×</span></button>';
     }).join('') + (chips.length > 1 ? '<button type="button" class="linkbtn" data-k="all">Clear all</button>' : '');
@@ -645,7 +650,7 @@
   function changed() { pushFilters(); applyAndRender(false); }
   function clearFilters() {
     FACETS.forEach(function (F) { S.f[F.id] = []; });
-    S.f.mp = 0; S.f.y1 = 0; S.f.y2 = 0; S.f.ill = false; S.f.evt = false; S.f.weak = false;
+    S.f.mp = 0; S.f.y1 = 0; S.f.y2 = 0; S.f.ill = false; S.f.evt = false; S.f.weak = false; S.f.inside = false;
     changed();
   }
   function openFilters() { document.body.classList.add('filters-open'); $('openFilters').setAttribute('aria-expanded', 'true'); var c = $('closeFilters'); if (c) { c.focus(); } }
@@ -847,7 +852,7 @@
       var k = b.getAttribute('data-k'), v = b.getAttribute('data-v');
       if (k === 'all') { clearFilters(); return; }
       if (k === 'mp') { S.f.mp = 0; } else if (k === 'y') { S.f.y1 = 0; S.f.y2 = 0; }
-      else if (k === 'ill' || k === 'evt' || k === 'weak') { S.f[k] = false; }
+      else if (k === 'ill' || k === 'evt' || k === 'weak' || k === 'inside') { S.f[k] = false; }
       else { var arr = S.f[k], i = arr.indexOf(v); if (i >= 0) { arr.splice(i, 1); } }
       changed();
     });

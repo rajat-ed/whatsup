@@ -219,28 +219,32 @@
   add('hd189733b', 'HD 189733 b', 'exoplanets', 'HD 189733b', 'Blue hot Jupiter where it may rain glass sideways.', 'Illustrations only.');
 
   /* ---------- Constellations ---------- */
-  function con(id, n, a, d, objs, l) { add('c_' + id, n, 'constellations', a, d, l, { o: objs, q: [n + ' constellation'], con: true }); }
-  con('orion', 'Orion', 'The Hunter', 'The Hunter, one of the easiest constellations to recognise, best seen November to March.', ['m42', 'horsehead', 'betelgeuse', 'rigel'], 'The three belt stars and the sword below them, where the Orion Nebula sits.');
-  con('ursamajor', 'Ursa Major', 'Great Bear|Big Dipper|Saptarishi', 'The Great Bear. Its seven brightest stars form the Big Dipper (Saptarishi).', ['m101', 'm81', 'm82'], 'The two pointer stars that lead to Polaris.');
-  con('ursaminor', 'Ursa Minor', 'Little Bear|Little Dipper', 'The Little Bear, home of the North Star.', ['polaris'], 'Polaris at the end of the handle.');
+  // pat: the star pattern people know it by (searched as well). x: other things that share the name.
+  function con(id, n, a, d, objs, l, more) {
+    more = more || {};
+    add('c_' + id, n, 'constellations', a, d, l, { o: objs, q: [n + ' constellation'].concat(more.pat ? [more.pat] : []), pat: more.pat || null, x: more.x, con: true });
+  }
+  con('orion', 'Orion', 'The Hunter', 'The Hunter, one of the easiest constellations to recognise, best seen November to March.', ['m42', 'horsehead', 'betelgeuse', 'rigel'], 'The three belt stars and the sword below them, where the Orion Nebula sits.', { pat: 'Orion\'s Belt', x: ['Orion spacecraft', 'Orion capsule', 'Orion crew module', 'Orion service module', 'Orion MPCV', 'Artemis', 'crew module', 'splashdown', 'heat shield'] });
+  con('ursamajor', 'Ursa Major', 'Great Bear|Big Dipper|Saptarishi', 'The Great Bear. Its seven brightest stars form the Big Dipper (Saptarishi).', ['m101', 'm81', 'm82'], 'The two pointer stars that lead to Polaris.', { pat: 'Big Dipper' });
+  con('ursaminor', 'Ursa Minor', 'Little Bear|Little Dipper', 'The Little Bear, home of the North Star.', ['polaris'], 'Polaris at the end of the handle.', { pat: 'Little Dipper' });
   con('cassiopeia', 'Cassiopeia', 'The Queen', 'W-shaped constellation opposite the Big Dipper.', ['casa', 'bubble'], 'The W or M shape of five bright stars.');
-  con('cygnus', 'Cygnus', 'Northern Cross|The Swan', 'The Swan, flying along the Milky Way.', ['veil', 'northamerica', 'cygx1'], 'Deneb at the tail and the cross shape.');
+  con('cygnus', 'Cygnus', 'Northern Cross|The Swan', 'The Swan, flying along the Milky Way.', ['veil', 'northamerica', 'cygx1'], 'Deneb at the tail and the cross shape.', { pat: 'Northern Cross', x: ['Cygnus spacecraft', 'Cygnus cargo', 'Cygnus supply', 'Cygnus resupply', 'Cygnus XL', 'Northrop Grumman', 'Canadarm2', 'cargo spacecraft', 'resupply'] });
   con('lyra', 'Lyra', 'The Lyre', 'Small constellation with the bright star Vega.', ['vega', 'm57'], 'Vega and a small parallelogram of stars.');
   con('scorpius', 'Scorpius', 'Scorpion|Vrishchika', 'The Scorpion, low in the south in June and July for Nepal.', ['antares', 'rhooph', 'm80'], 'The red heart Antares and the curved tail.');
   con('sagittarius', 'Sagittarius', 'The Archer|Teapot|Dhanu', 'Points toward the centre of the Milky Way.', ['sgra', 'm8', 'm20', 'm17'], 'The Teapot shape, with the Milky Way rising like steam.');
-  con('taurus', 'Taurus', 'The Bull|Vrishabha', 'The Bull, with the Pleiades and the Hyades.', ['aldebaran', 'm45', 'm1'], 'The V-shaped Hyades and the Pleiades nearby.');
-  con('gemini', 'Gemini', 'The Twins|Mithuna', 'The Twins, Castor and Pollux.', [], 'Two bright stars side by side.');
-  con('leo', 'Leo', 'The Lion|Simha', 'The Lion, with a sickle-shaped head.', [], 'The backwards question mark ending at Regulus.');
+  con('taurus', 'Taurus', 'The Bull|Vrishabha', 'The Bull, with the Pleiades and the Hyades.', ['aldebaran', 'm45', 'm1'], 'The V-shaped Hyades and the Pleiades nearby.', { x: ['Taurus-Littrow', 'Taurus rocket', 'Taurus XL', 'Apollo 17'] });
+  con('gemini', 'Gemini', 'The Twins|Mithuna', 'The Twins, Castor and Pollux.', [], 'Two bright stars side by side.', { x: ['Gemini Observatory', 'Gemini North', 'Gemini South', 'Gemini telescope', 'GMOS', 'Project Gemini', 'Gemini program', 'Gemini programme', 'Gemini spacecraft', 'Gemini capsule', 'Gemini mission', 'Gemini-Titan', 'astronaut', 'NOIRLab'] });
+  con('leo', 'Leo', 'The Lion|Simha', 'The Lion, with a sickle-shaped head.', [], 'The backwards question mark ending at Regulus.', { x: ['low Earth orbit', 'LEO', 'Leo Triplet', 'Leo I', 'Leo P', 'Leo T'] });
   con('canismajor', 'Canis Major', 'Great Dog', 'The Great Dog, with Sirius, the brightest star at night.', ['sirius'], 'Sirius, the brightest point in the sky on winter evenings.');
-  con('crux', 'Crux', 'Southern Cross', 'Smallest constellation, a cross near the south celestial pole.', ['jewelbox'], 'The cross and the dark Coalsack Nebula beside it.');
+  con('crux', 'Crux', 'Southern Cross', 'Smallest constellation, a cross near the south celestial pole.', ['jewelbox'], 'The cross and the dark Coalsack Nebula beside it.', { pat: 'Southern Cross' });
   con('centaurus', 'Centaurus', 'The Centaur', 'Large southern constellation with the nearest stars to the Sun.', ['alphacen', 'proxima', 'omegacen', 'cena'], 'Alpha and Beta Centauri pointing to the Southern Cross.');
   con('andromeda', 'Andromeda', 'The Chained Princess', 'Autumn constellation that holds the Andromeda Galaxy.', ['m31'], 'A faint oval smudge, the Andromeda Galaxy, visible on dark nights.');
   con('perseus', 'Perseus', 'The Hero', 'Home of the Perseid meteor shower\'s radiant and the Double Cluster.', [], 'The Double Cluster and the variable star Algol.');
-  con('pegasus', 'Pegasus', 'Winged Horse|Great Square', 'The Winged Horse, marked by the Great Square.', [], 'The Great Square of four stars.');
+  con('pegasus', 'Pegasus', 'Winged Horse|Great Square', 'The Winged Horse, marked by the Great Square.', [], 'The Great Square of four stars.', { pat: 'Great Square of Pegasus', x: ['Pegasus rocket', 'Pegasus XL', 'L-1011', 'Stargazer aircraft'] });
   con('carina', 'Carina', 'The Keel', 'Southern constellation with the Carina Nebula and Canopus.', ['carina', 'etacar', 'cosmiccliffs', 'westerlund2'], 'Canopus, the second-brightest star at night.');
   con('aquila', 'Aquila', 'The Eagle', 'The Eagle, with the bright star Altair.', [], 'Altair, one corner of the Summer Triangle.');
-  con('hercules', 'Hercules', 'The Strongman', 'Large northern constellation with the Hercules Cluster.', ['m13'], 'The Keystone, four stars in a square.');
-  con('virgo', 'Virgo', 'The Maiden|Kanya', 'Large constellation with the Virgo Cluster of galaxies.', ['m87', 'm87bh', 'm104'], 'The bright star Spica.');
+  con('hercules', 'Hercules', 'The Strongman', 'Large northern constellation with the Hercules Cluster.', ['m13'], 'The Keystone, four stars in a square.', { x: ['C-130', 'aircraft', 'airplane', 'Hercules aircraft'] });
+  con('virgo', 'Virgo', 'The Maiden|Kanya', 'Large constellation with the Virgo Cluster of galaxies.', ['m87', 'm87bh', 'm104'], 'The bright star Spica.', { x: ['Virgo interferometer', 'Virgo detector', 'LIGO', 'Virgo collaboration', 'gravitational-wave detector', 'gravitational wave detector'] });
   con('serpens', 'Serpens', 'The Serpent', 'The Serpent, split in two by Ophiuchus.', ['m16', 'pillars'], 'The Eagle Nebula in the serpent\'s tail.');
   con('sagitta', 'Sagitta', 'The Arrow', 'Small arrow-shaped constellation.', ['wr124'], 'Four faint stars forming an arrow.');
 

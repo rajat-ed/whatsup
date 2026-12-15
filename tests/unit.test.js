@@ -287,5 +287,61 @@ test('every record from every source has a source name and a credit field', func
   sci.concat(com).forEach(function (r) { assert(r.sourceName && r.sourceShort, r.id); assert('credit' in r, r.id); });
 });
 
+console.log('Constellations: the star pattern, not what lies inside it');
+function cr(title, desc, id, kw) { return CORE.relevance({ title: title, description: desc || '', keywords: kw || [] }, CAT.BY_ID[id]); }
+test('"Spiral Galaxy NGC 3949" in Ursa Major is marked as an object inside, not the constellation', function () {
+  var r = cr('Spiral Galaxy NGC 3949', 'This Hubble image shows NGC 3949, a spiral galaxy in the constellation Ursa Major.', 'c_ursamajor');
+  assert.strictEqual(r.inside, true); assert(r.score >= 0.5);
+});
+test('a galaxy that names the constellation only in the description is inside too', function () {
+  var r = cr('Hubble Spots a Spiral', 'This galaxy, NGC 2841, lies in Ursa Major about 46 million light-years away.', 'c_ursamajor');
+  assert.strictEqual(r.inside, true);
+});
+test('"The Big Dipper over Annapurna" is the pattern itself', function () {
+  var r = cr('The Big Dipper over Annapurna', '', 'c_ursamajor'); assert.strictEqual(r.score, 1); assert(!r.inside);
+});
+test('the IAU chart counts as the constellation', function () {
+  var r = cr('Ursa Major star chart (IAU and Sky & Telescope)', '', 'c_ursamajor'); assert.strictEqual(r.score, 1); assert(!r.inside);
+});
+test('"Orion constellation" and "Orion\'s Belt" are the pattern; "Orion Nebula" is inside', function () {
+  assert.strictEqual(cr('Orion constellation', '', 'c_orion').score, 1);
+  assert.strictEqual(cr('Orion’s Belt rising', '', 'c_orion').score, 1);
+  assert.strictEqual(cr('Orion Nebula', 'A stellar nursery in Orion.', 'c_orion').inside, true);
+});
+test('a photo of Orion that names its bright stars stays a constellation photo', function () {
+  var r = cr('Orion with Betelgeuse and Rigel', '', 'c_orion'); assert.strictEqual(r.score, 1); assert(!r.inside);
+});
+test('a picture of Betelgeuse alone is inside Orion', function () {
+  assert.strictEqual(cr('Betelgeuse', 'The red star in the shoulder of Orion.', 'c_orion').inside, true);
+});
+test('the Orion spacecraft is not the constellation', function () {
+  assert(cr('Orion Spacecraft Splashdown', 'NASA\'s Orion spacecraft for the Artemis II mission.', 'c_orion').score < 0.5);
+});
+test('the Cygnus cargo spacecraft is not the constellation', function () {
+  assert(cr('Cygnus Approaches the Station', 'The Northrop Grumman Cygnus cargo spacecraft.', 'c_cygnus').score < 0.5);
+});
+test('Gemini Observatory pictures are not the Gemini constellation', function () {
+  assert(cr('Gemini North captures a galaxy', 'Gemini North, one half of the International Gemini Observatory.', 'c_gemini').score < 0.5);
+});
+test('a catalogue designation in the title is never the constellation, even with its name', function () {
+  assert.strictEqual(cr('NGC 6334 in Scorpius', '', 'c_scorpius').inside, true);
+});
+test('Commons asks for the constellation, its asterism and its IAU chart', function () {
+  var C = SRC.byId.commons, urls = [], orig = C.query;
+  C.query = function (t, s, raw) { urls.push(raw || t); return Promise.resolve({ records: [], ms: 0 }); };
+  C.search(CAT.BY_ID.c_ursamajor); C.query = orig;
+  assert(urls.indexOf('"Ursa Major" constellation filetype:bitmap') >= 0, urls.join(' / '));
+  assert(urls.indexOf('"Big Dipper" filetype:bitmap') >= 0);
+  assert(urls.some(function (u) { return /intitle:IAU filetype:drawing/.test(u); }));
+});
+test('an IAU chart from Commons is kept, with a readable title', function () {
+  var r = SRC.byId.commons.normalize({ pageid: 1, title: 'File:Ursa Major IAU.svg', imageinfo: [{ mime: 'image/svg+xml', width: 400, height: 300, url: 'https://upload.wikimedia.org/a.svg', thumburl: 'https://upload.wikimedia.org/a.png', descriptionurl: 'https://commons.wikimedia.org/wiki/File:Ursa_Major_IAU.svg', extmetadata: { Artist: { value: 'IAU and Sky &amp; Telescope magazine' } } }] });
+  assert(r); assert.strictEqual(r.title, 'Ursa Major star chart (IAU and Sky & Telescope)');
+});
+test('other SVG files are still skipped', function () {
+  var r = SRC.byId.commons.normalize({ pageid: 2, title: 'File:Logo NASA.svg', imageinfo: [{ mime: 'image/svg+xml', width: 4000, height: 3000, url: 'x', extmetadata: { Artist: { value: 'NASA' } } }] });
+  assert.strictEqual(r, null);
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
