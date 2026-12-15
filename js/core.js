@@ -231,13 +231,19 @@
   var RAW_FRAME_RES = { score: 0.6, basis: 'Rover camera frame: a close-up of the ground, kept with the weaker matches' };
   // Graphics about a planet that use a photo as a backdrop: labelled versions, trip charts,
   // size comparisons, mission overviews and collages. Kept, but with the weaker matches.
-  var PLANET_GRAPHIC_RE = /\b(?:label(?:l)?ed|large labels|annotated|maps?|definition|gallery|stand-?in|journey (?:to|through)|tests? (?:for|of) (?:the )?[A-Z]\w*|line of orbit|push into|zoom (?:into|to|in on)|fly-?through|trajectory|road ?map to|comparison|comparing \w+ (?:to|with)|size of|the largest planet|missions? and science|missions? to|collage|montage of missions|fact ?sheet|by the numbers)\b/i;
+  var PLANET_GRAPHIC_RE = /\b(?:label(?:l)?ed|large labels|annotated|testing|landing gear|golden record|water words|vault plate|maps?|definition|gallery|stand-?in|journey (?:to|through)|tests? (?:for|of) (?:the )?[A-Z]\w*|line of orbit|push into|zoom (?:into|to|in on)|fly-?through|trajectory|road ?map to|comparison|comparing \w+ (?:to|with)|size of|the largest planet|missions? and science|missions? to|collage|montage of missions|fact ?sheet|by the numbers)\b/i;
   var PLANET_GRAPHIC_RES = { score: 0.6, basis: 'A graphic built around a picture of the planet, kept with the weaker matches' };
+  var CRAFT_WORDS = 'Clipper|Lander|Orbiter|Rover|Helicopter|Express|Odyssey|spacecraft|probe|Sample Return';
+  var CRAFT_RES = { score: 0.6, basis: 'A picture of the spacecraft named after it, kept with the weaker matches' };
   function planetCap(rec, entry) {
     if (entry.c !== 'planets' && entry.c !== 'moons' && entry.c !== 'dwarf') { return null; }
     var t = rec.title || '';
     if (RAW_FRAME_RE.test(t)) { return RAW_FRAME_RES; }
     if (PLANET_GRAPHIC_RE.test(t)) { return PLANET_GRAPHIC_RES; }
+    // "A View of Europa Clipper From Above", "Europa Clipper's 'Golden Record'": the spacecraft, not the world.
+    var name = String(entry.n || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    var craft = new RegExp('(?:(?:view|photo|image|picture) of (?:the )?' + name + ' (?:' + CRAFT_WORDS + ')\\b)|(?:\\b' + name + ' (?:' + CRAFT_WORDS + ')[\'’]s\\b)', 'i');
+    if (name && craft.test(t)) { return CRAFT_RES; }
     return null;
   }
   var RAW_FRAME_RE = /\bSol \d+\b.*\b(?:Cameras?|Hazcam|Navcam|Mastcam(?:-Z)?|WATSON|SuperCam|CacheCam|MAHLI|ChemCam|MARDI|SHERLOC|PIXL)\b/i;

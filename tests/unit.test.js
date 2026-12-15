@@ -598,6 +598,9 @@ test('planets: labelled images, trip charts and comparisons rank below pictures 
   assert.strictEqual(CORE.classify({ title: 'Pluto Blender render', description: '' }).cls, 'illustration');
   assert.strictEqual(CORE.classify({ title: 'The Sound of MOXIE at Work on Mars', description: '' }).cls, 'event');
   assert.strictEqual(rr('Push into JWST to Saturn and Titan', '', 'titan').score, 0.6);
+  ['A View of Europa Clipper From Above', "Europa Clipper's 'Golden Record'", "Europa Clipper's 'Water Words'", 'Testing a Landing Gear for Potential Future Landing on Europa'].forEach(function (t) { assert(rr(t, '', 'europa').score < 0.9, t); });
+  assert.strictEqual(rr('Europa Seen Up Close by Juno\'s SRU', '', 'europa').score, 1);
+  assert.strictEqual(rr('Mars Express view of frost on Olympus Mons ESA276422', '', 'mars').score, 1);
   assert.strictEqual(rr('VERITAS Mission Uses Iceland as Venus Stand-in', '', 'venus').score, 0.6);
   var sorted = CORE.sortRecords([{ title: 'old photo', sortDate: '2020-01-01', relevance: 1 }, { title: 'new diagram', sortDate: '2026-01-01', relevance: 0.6 }], 'latest', 2026);
   assert.strictEqual(sorted[0].title, 'old photo');
