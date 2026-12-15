@@ -234,7 +234,7 @@
   var PLANET_GRAPHIC_RE = /\b(?:label(?:l)?ed|large labels|annotated|maps?|definition|gallery|stand-?in|journey (?:to|through)|tests? (?:for|of) (?:the )?[A-Z]\w*|line of orbit|push into|zoom (?:into|to|in on)|fly-?through|trajectory|road ?map to|comparison|comparing \w+ (?:to|with)|size of|the largest planet|missions? and science|missions? to|collage|montage of missions|fact ?sheet|by the numbers)\b/i;
   var PLANET_GRAPHIC_RES = { score: 0.6, basis: 'A graphic built around a picture of the planet, kept with the weaker matches' };
   function planetCap(rec, entry) {
-    if (entry.c !== 'planets') { return null; }
+    if (entry.c !== 'planets' && entry.c !== 'moons' && entry.c !== 'dwarf') { return null; }
     var t = rec.title || '';
     if (RAW_FRAME_RE.test(t)) { return RAW_FRAME_RES; }
     if (PLANET_GRAPHIC_RE.test(t)) { return PLANET_GRAPHIC_RES; }
@@ -472,7 +472,7 @@
   // Image type. Decided only from words in the title, the first sentence of the
   // description, or the 508 (accessibility) description. Otherwise "not stated".
   var CLASS_RULES = [
-    { id: 'illustration', re: /\bartist['’]?s? (?:concept|conception|impression|rendering|illustration|depiction)|\billustration\b|\billustrated\b|\bconcept art\b|\bcartoons?\b|\bfictional\b|\bartwork\b|\brendering\b|\banimation still\b|\bartist concept\b|\(artist|\b\d[\d,]* Earths (?:fill|fit|inside)\b/i },
+    { id: 'illustration', re: /\bartist['’]?s? (?:concept|conception|impression|rendering|illustration|depiction)|\billustration\b|\billustrated\b|\bconcept art\b|\bcartoons?\b|\brender\b|\bBlender\b|\bCGI\b|\bmission concept\b|\bconcept study\b|\bin-situ propellants?\b|\bfictional\b|\bartwork\b|\brendering\b|\banimation still\b|\bartist concept\b|\(artist|\b\d[\d,]* Earths (?:fill|fit|inside)\b/i },
     { id: 'simulation', re: /\bsimulat(?:ion|ed)\b|\banimation\b|\bcomputer[- ]generated\b|\bcomputer model\b|\bvisualization\b|\bvisualisation\b|\bmodel(?:ed|led)? (?:of|showing)\b/i },
     { id: 'diagram', re: /\bMoon Phases\b|\bphases of the Moon (?:for|in)\b/i },
     { id: 'diagram', re: /\b(?:this|the) (?:graphic|chart|diagram|infographic|plot|graph|map) (?:shows|illustrates|depicts|compares)|\bdiagram\b|\binfographic\b|\bspectrum\b|\btransmission spectrum\b|\b(?:light-(?:second|minute|hour|year)|astronomical unit) definition\b|\bline tracing\b|\bpath of the\b|\b(?:view|map) of the (?:inner |outer |whole )?solar system\b|\bsolar system (?:with a glowing sun|showing)\b|\bto scale\b|\bsize comparison\b|\b(?:size )?compared (?:to|with) (?:Earth|Japan|Korea|the United States|[A-Z][a-z]+ and [A-Z][a-z]+)\b|\borbit(?:al)? (?:diagram|path|plot)\b|\b\d{4} [A-Z]{2}\d* orbit\b|^[^.]{0,40}\borbit$|\(layer \d+\)|\bstatic layer\b|\bfill [A-Za-z]+ volume\b|\b[A-Z][a-z]+[- ](?:and )?[A-Z][a-z]+ [Cc]omparison\b/i },
@@ -524,7 +524,7 @@
   var PLACE_RE = /headquarters|visitor complex|auditorium|museum|exhibit hall|press site|news center|event/i;
   var CENTER_ID_RE = /^(?:jsc|ksc|kls|afrc|grc|msfc|larc|arc|hq|nhq|gsfc|ssc|wstf|maf)[-_]?\d{2,4}[a-z]{0,2}[-_]?\d+[a-z]?$/i;
   var SKY_WORD_RE = /\b(?:telescope|nebula|galaxy|galaxies|planet|moon|comet|asteroid|stars?|sun|solar|eclipse|aurora|sky|Earth|Mars|Jupiter|Saturn|Venus|Mercury)\b/i;
-  var PROMO_RE = /\b(?:briefing|press kit|logos?|mission patch|thumbnail|recap|boarding[- ]pass|send your name|poem|webinar|interview|video slate|slate image|title card|b-?roll|launch coverage|press release graphic|music|song|playlist|sonifi\w*|sounds|album|Holst|narrated|test video|this video|poster|celebrating|receives? a shipment|shipment|policy|policies|agreements?|accords?|memorandum|rolls? out|core stage|stacking|stacked|flight tests?|drones?|delegation|ambassador|embassy|administrator|update on (?:the )?implementation|press conference|news conference|ceremony|ribbon[- ]cutting|groundbreaking|town hall|testimony|congressional|hearing|gala|reception|award(?:s|ed)?|signing)\b/i;
+  var PROMO_RE = /\b(?:briefing|press kit|logos?|mission patch|thumbnail|recap|boarding[- ]pass|send your name|poem|webinar|interview|video slate|slate image|title card|b-?roll|launch coverage|press release graphic|music|song|playlist|sonifi\w*|sounds|album|Holst|narrated|test video|this video|poster|celebrating|receives? a shipment|shipment|policy|policies|sound of|launch team|science team|mission control|control room|agreements?|accords?|memorandum|rolls? out|core stage|stacking|stacked|flight tests?|drones?|delegation|ambassador|embassy|administrator|update on (?:the )?implementation|press conference|news conference|ceremony|ribbon[- ]cutting|groundbreaking|town hall|testimony|congressional|hearing|gala|reception|award(?:s|ed)?|signing)\b/i;
   // A quoted title with a byline (“I Saw Venus At Lunchtime” by Rayme Waters) is a poem or a song.
   var QUOTED_WORK_RE = /^\s*[“"][^”"]{3,}[”"]\s*by [A-Z]/;
   var EVENT_CENTERS = { HQ: 1, KSC: 1, JSC: 1, AFRC: 1, GRC: 1, LARC: 1, MSFC: 1, SSC: 1, ARC: 1, WSTF: 1, MAF: 1 };

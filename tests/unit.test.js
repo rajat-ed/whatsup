@@ -594,6 +594,10 @@ test('planets: labelled images, trip charts and comparisons rank below pictures 
   assert.strictEqual(CORE.classify({ sourceId: 'nasa-ivl', title: 'Sahara Desert', description: 'The Sahara Desert is pictured from the International Space Station as it orbited above Africa.', center: 'JSC' }).cls !== 'event', true);
   assert.strictEqual(CORE.classify({ title: 'December 2026 Moon Phases', description: '' }).cls, 'diagram');
   assert.strictEqual(CORE.classify({ title: 'Signs of Ancient Water on Mars', description: '' }).cls !== 'event', true);
+  assert.strictEqual(CORE.classify({ title: 'Europa Clipper Launch Team at JPL\'s Mission Control', description: '' }).cls, 'event');
+  assert.strictEqual(CORE.classify({ title: 'Pluto Blender render', description: '' }).cls, 'illustration');
+  assert.strictEqual(CORE.classify({ title: 'The Sound of MOXIE at Work on Mars', description: '' }).cls, 'event');
+  assert.strictEqual(rr('Push into JWST to Saturn and Titan', '', 'titan').score, 0.6);
   assert.strictEqual(rr('VERITAS Mission Uses Iceland as Venus Stand-in', '', 'venus').score, 0.6);
   var sorted = CORE.sortRecords([{ title: 'old photo', sortDate: '2020-01-01', relevance: 1 }, { title: 'new diagram', sortDate: '2026-01-01', relevance: 0.6 }], 'latest', 2026);
   assert.strictEqual(sorted[0].title, 'old photo');
