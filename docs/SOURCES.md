@@ -1,0 +1,134 @@
+# Sources checked for What's up? (Aakash ma K chha?)
+
+Checked on 14 December 2026, and again on 15 December 2026 when NASA Science and
+Wikimedia Commons were added.
+
+The site has no server. It can only use sources whose search answers a request from another
+web page (cross-origin access, "CORS"). Each source below was opened and its answers read.
+
+## How the sources are combined
+
+- Every source is asked at the same time. Results arrive one source at a time and join one list.
+- The same picture from two sources is shown once. Two records count as the same picture when
+  they share a release number (for example `PIA26276`, `STScI-01M6...`, `heic2501a`, `potw2449a`,
+  `eso2401a`, `noirlab2501a`, an ESA number such as `ESA147197`, or the same APOD day), or the
+  same title, date and pixel size. The agency's own copy is kept, in this order: NASA Science,
+  NASA library, APOD service, Commons. The others are listed under "Also available from".
+- The list is sorted by each image's own date, newest first. Each card shows the source and the
+  credit line. A source that fails is listed with its error and a Try again button, and the
+  others still show.
+
+## NASA Science (science.nasa.gov): used, working (added 15 Dec 2026)
+
+- Search: `https://science.nasa.gov/wp-json/wp/v2/media?search=<name>&media_type=image&orderby=date&order=desc&per_page=50&page=<n>`
+  (the site's WordPress media library). No key.
+- Holds the images released with NASA's science news, including the newest Webb and Hubble
+  releases, and every Astronomy Picture of the Day since APOD moved to this site. On 15 Dec 2026
+  a search for "andromeda" returned "APOD: 2026 December 7 – Deep Andromeda" and Webb's
+  "AT 2025abao in the Andromeda Galaxy" (16 Nov 2026) at the top.
+- The site asks for the newest 100 images for each of the object's first two names.
+- Fields used: `id`, `date_gmt`, `link` (the image page), `title`, `caption`, `alt_text`,
+  `credits`, `media_details` (width, height, file size), `source_url`, `mime_type`,
+  `original_date`. Files are on `assets.science.nasa.gov`, which resizes them on request
+  (`?w=480&h=480&fit=clip`).
+- Titles that start "APOD: 2026 December 7 – " are shown as APOD pictures, with the day featured.
+  Other images are dated by the day they were published on NASA Science, shown under that name.
+- Cross-origin access: WordPress sends `Access-Control-Allow-Origin` on its REST answers by
+  default. This could not be measured from the testing machine, so it is the one source here
+  that is assumed to work from a browser rather than confirmed. If it does not, the site lists
+  NASA Science as failed and shows the others.
+- Terms: NASA's media guidelines. Many images include work by ESA, CSA, STScI or the APOD
+  photographer; the credit line is kept word for word.
+
+## Wikimedia Commons: used, working (added 15 Dec 2026)
+
+- Search: `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch="<name>" filetype:bitmap&gsrlimit=50&prop=imageinfo&iiprop=url|size|mime|timestamp|extmetadata&iiurlwidth=640&origin=*&format=json`
+- No key. `origin=*` is MediaWiki's documented way to allow any web page to read the answer.
+- ESA, ESA/Hubble, ESA/Webb, ESO, NOIRLab and many observatories release images under open
+  licences (mostly Creative Commons Attribution), and copies are kept on Commons with the
+  original credit, licence and release page. This is how the site reaches those agencies'
+  images, since their own websites cannot be searched from a browser.
+- For the main name the site asks for the 50 newest files and the 50 best matches; for a second
+  name, the 50 best matches.
+- Anyone can upload to Commons, so the site keeps only files whose author, credit or description
+  names a space agency, observatory, mission or survey. On 15 Dec 2026 this kept ESA's Herschel
+  and Flyeye images of Andromeda and the LOFAR survey image, and left out a personal photo of
+  NGC 891 and a 17th-century print of Perseus and Andromeda.
+- Fields used from `extmetadata`: `ObjectName`, `ImageDescription`, `Artist`, `Credit` (often a
+  link to the original release page, offered as "Original release page"), `DateTimeOriginal`,
+  `LicenseShortName`, `LicenseUrl`. The date is shown as "Date, as written on Commons";
+  "(upload date)" there means the day the agency put the image online. When no date is written,
+  the copy date is used and labelled "Copied to Commons".
+- Terms: the licence named on each file, shown in the details with a link.
+
+## NASA Image and Video Library: used, working
+
+- Search: `https://images-api.nasa.gov/search?q=<name>&media_type=image&year_start=<y>&year_end=<y>&page=<n>&page_size=100`
+- No key. A browser page can call it directly (it sends `Access-Control-Allow-Origin: *`).
+- No sort option, and a search returns at most 10,000 items. To show newest first, the site asks
+  for year ranges from the current year backwards (2024–2026, then 2020–2023, then 2014–2019 and
+  so on) and splits a range in two when it holds more than 250 results.
+- Fields used from each item's `data[0]`: `nasa_id`, `title`, `description`, `description_508`,
+  `keywords`, `center`, `date_created`, `secondary_creator`, `photographer`, `album`.
+- Image files come from `links` (`~thumb`, `~small`, `~medium`, `~large`, `~orig`) with width,
+  height and file size. Files are on `images-assets.nasa.gov`.
+- Source page for an item: `https://images.nasa.gov/details/<nasa_id>`.
+- JPL items (PIA numbers) end their description with a Photojournal address; the site removes
+  it from the text and offers it as a "JPL Photojournal" link.
+- `date_created` is the only date. It is shown as "Date created (NASA library)". The library
+  gives no separate observation date, exposure time or sky position.
+
+Sample real results (recorded for the tests):
+
+| Search | Years | Results |
+|---|---|---|
+| Europa | 2024–2026 | 289 (mostly Europa Clipper illustrations and diagrams) |
+| Andromeda Galaxy | 2024–2026 | 1 (PIA26276, Spitzer infrared) |
+| Orion Nebula | 2024–2026 | 0 |
+| Orion Nebula | 2020–2023 | 2 (PIA25434, and a school mural photo that the site hides) |
+
+## Astronomy Picture of the Day service: used, not answering during testing
+
+- `https://api.nasa.gov/planetary/apod?api_key=<key>&start_date=<date>&end_date=<date>&thumbs=true`
+- Needs a key; `DEMO_KEY` works for light use.
+- On 14 December 2026 three tries each returned "upstream connect error ... connection timeout".
+  The site treats this as a source error: other results still show, APOD is listed with the
+  error, and Try again is offered.
+- APOD's pages have moved to `https://science.nasa.gov/apod/`; old `apod.nasa.gov` page addresses
+  redirect. The site links each APOD result to its image file and to the APOD archive.
+- APOD gives `date` (the day it was published), `title`, `explanation`, `copyright`, `url`,
+  `hdurl` and `media_type`. The date is shown as "Published on APOD".
+- Since 15 Dec 2026 the site also gets APOD pictures through NASA Science, which needs no key,
+  so APOD still appears on the home page and in results when this service does not answer.
+
+## Linked only
+
+These sites run the same picture-archive software (djangoplicity). It has an HTML search page but
+no open data API that another web page may read, so each results page links to their own search
+instead. Their releases still reach the site through Commons when copied there.
+
+- ESA/Hubble: `https://esahubble.org/images/?search=<name>`
+- ESA/Webb: `https://esawebb.org/images/?search=<name>`
+- ESO: `https://www.eso.org/public/images/?search=<name>`
+- NOIRLab: `https://noirlab.edu/public/images/?search=<name>`
+
+## Not used, and why
+
+- MAST (the Hubble and Webb data archive): serves scientific data files (FITS) and previews,
+  not finished press images. Turning those into pictures needs processing the site does not do.
+- JPL Photojournal: now part of science.nasa.gov, and its PIA images are already in the NASA
+  library and NASA Science.
+- Chandra, webbtelescope.org and HubbleSite: no public image search API (the old HubbleSite API
+  has been retired).
+- Copying the pages of sites without an API (scraping) was not done: it breaks when they change
+  and their terms do not invite it.
+
+## What could not be checked here
+
+- Whether science.nasa.gov allows cross-origin reads (see above). Commons and the NASA library
+  were confirmed.
+
+- A live run of the finished site in a browser against NASA's servers. The testing machine
+  could not reach NASA from its own browser, so the browser tests used recorded real NASA
+  answers. NASA's library was read directly in a separate browser to confirm the fields and the
+  cross-origin header.

@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What's up? · Aakash ma K chha? · the newest images of the sky from NASA, ESA, ESO and other observatories</title>
+<meta name="description" content="Search any planet, moon, star, galaxy, nebula or comet and see real images from NASA, ESA, ESO and other observatories, newest first, with the source, date and credit for every picture.">
+<meta name="theme-color" content="#0b0d11">
+<meta name="color-scheme" content="dark">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; connect-src 'self' https://images-api.nasa.gov https://api.nasa.gov https://images-assets.nasa.gov https://apod.nasa.gov https://science.nasa.gov https://assets.science.nasa.gov https://commons.wikimedia.org https://upload.wikimedia.org; object-src 'none'; base-uri 'self'; form-action 'self'">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="./" data-nav="home" aria-label="What's up? home">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><ellipse cx="16" cy="16" rx="14" ry="4.6" fill="none" stroke="currentColor" stroke-width="1.2" transform="rotate(-20 16 16)"/><circle cx="26.5" cy="7" r="1.3" fill="currentColor"/></svg>
+      <span class="brand-text">What's up?</span>
+    </a>
+    <form class="search mini" id="miniSearch" role="search" autocomplete="off">
+      <label class="sr" for="miniQ">Search the sky</label>
+      <input id="miniQ" name="q" type="search" placeholder="Search an object" enterkeyhint="search" spellcheck="false" autocapitalize="off">
+      <button type="submit" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <ul class="suggest" role="listbox" id="miniSug" hidden></ul>
+    </form>
+    <nav class="nav" aria-label="Main">
+      <a href="?browse=planets" data-nav="browse">Browse</a>
+      <a href="?index" data-nav="index">Index</a>
+      <a href="?about" data-nav="about">About</a>
+      <button type="button" class="linklike" id="openSettings">Settings</button>
+    </nav>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+
+  <!-- HOME -->
+  <section id="v-home" class="view">
+    <div class="hero">
+      <div class="wrap">
+        <h1 class="hero-title">What's up?</h1>
+        <p class="hero-dev">Aakash ma K chha?</p>
+        <p class="hero-sub">Search any planet, moon, star, galaxy or nebula. You get real images from NASA, ESA, ESO and other observatories, newest first, with the source, date and credit for each one.</p>
+        <form class="search big" id="bigSearch" role="search" autocomplete="off">
+          <label class="sr" for="bigQ">Search the sky</label>
+          <input id="bigQ" name="q" type="search" placeholder="Try Jupiter, Andromeda Galaxy, M42 or Pillars of Creation" enterkeyhint="search" spellcheck="false" autocapitalize="off" aria-autocomplete="list" aria-controls="bigSug">
+          <button type="submit">Search</button>
+          <ul class="suggest" role="listbox" id="bigSug" hidden></ul>
+        </form>
+        <p class="try" id="tryLine"></p>
+      </div>
+    </div>
+
+    <div class="wrap">
+      <section class="block" aria-labelledby="catH">
+        <h2 id="catH">Browse by kind</h2>
+        <div class="cats" id="catGrid"></div>
+      </section>
+
+      <section class="block" aria-labelledby="picksH">
+        <div class="block-head">
+          <h2 id="picksH">Worth a look today</h2>
+          <p class="muted" id="picksNote">Three objects from the index, changing each day, with what to look for in their images.</p>
+        </div>
+        <div class="picks" id="picks"></div>
+      </section>
+
+      <section class="block" aria-labelledby="recentH">
+        <div class="block-head">
+          <h2 id="recentH">Recently added images</h2>
+          <p class="muted" id="recentNote">Loading the newest pictures…</p>
+        </div>
+        <div class="grid" id="recentGrid" aria-live="polite"></div>
+      </section>
+    </div>
+  </section>
+
+  <!-- RESULTS -->
+  <section id="v-results" class="view" hidden>
+    <div class="wrap">
+      <div id="objHead" class="obj-head"></div>
+      <div id="chooser" class="chooser" hidden></div>
+
+      <div class="toolbar" id="toolbar">
+        <p class="count" id="count" aria-live="polite"></p>
+        <div class="tools">
+          <label class="sel"><span>Sort</span>
+            <select id="sort">
+              <option value="latest">Newest first</option>
+              <option value="relevance">Best match</option>
+              <option value="resolution">Largest image</option>
+              <option value="oldest">Oldest first</option>
+              <option value="source">By source</option>
+            </select>
+          </label>
+          <button type="button" class="btn" id="openFilters" aria-controls="filters" aria-expanded="false">Filters <span id="filterCount" class="pill" hidden></span></button>
+        </div>
+      </div>
+      <div id="activeFilters" class="chips-row"></div>
+      <div id="sourceStatus" class="sources-status" aria-live="polite"></div>
+      <div id="hiddenNote" class="note" hidden></div>
+
+      <div class="layout">
+        <aside id="filters" class="filters" aria-label="Filters">
+          <div class="filters-head">
+            <h2>Filters</h2>
+            <button type="button" class="btn ghost" id="clearFilters">Clear all</button>
+            <button type="button" class="btn ghost close-f" id="closeFilters" aria-label="Close filters">Done</button>
+          </div>
+          <div id="facetBox"></div>
+        </aside>
+        <div class="results-col">
+          <div class="grid" id="grid"></div>
+          <div id="empty" class="empty" hidden></div>
+          <div class="more">
+            <button type="button" class="btn" id="loadMore" hidden>Load older images</button>
+            <p class="muted" id="loadState" aria-live="polite"></p>
+          </div>
+          <div id="further" class="further"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BROWSE -->
+  <section id="v-browse" class="view" hidden>
+    <div class="wrap">
+      <div class="tabs" id="browseTabs" role="tablist" aria-label="Kinds of object"></div>
+      <div id="browseHead" class="browse-head"></div>
+      <div id="browseList" class="entries"></div>
+    </div>
+  </section>
+
+  <!-- INDEX -->
+  <section id="v-index" class="view" hidden>
+    <div class="wrap">
+      <h1 class="page-title">Index of objects</h1>
+      <p class="muted">Every object the site knows by name, A to Z. Catalogue numbers and other names work in search too, for example M31, NGC 3372, Sgr A* or Saptarishi.</p>
+      <label class="filter-box"><span class="sr">Filter the index</span>
+        <input id="indexFilter" type="search" placeholder="Filter the list" spellcheck="false" autocapitalize="off">
+      </label>
+      <div id="indexList" class="az"></div>
+    </div>
+  </section>
+
+  <!-- ABOUT -->
+  <section id="v-about" class="view prose-view" hidden>
+    <div class="wrap narrow">
+      <h1 class="page-title">About this site</h1>
+      <p><strong>What's up?</strong> Its tagline, <em>Aakash ma K chha?</em>, means "what is in the sky?" in Nepali. Type the name of an object and the site asks several public image archives (NASA Science, the NASA Image and Video Library and Wikimedia Commons, which keeps the open-licence releases of ESA, ESO, NOIRLab and others) for pictures of it, merges them, and shows them newest first. Every picture links back to the page or file it came from.</p>
+
+      <h2 id="how">How results are chosen</h2>
+      <ul>
+        <li><strong>Names.</strong> The site knows about 160 objects by their common names, catalogue numbers (M42, NGC 1976) and local names (Saptarishi, Krittika). Names that could mean two things, like Andromeda or M87, ask you to choose.</li>
+        <li><strong>Only real matches.</strong> An image is kept when the object is named in its title, in the archive's keywords or early in its description. Weaker matches are hidden unless you ask for them.</li>
+        <li><strong>Newest first.</strong> Archives are asked for recent years first, then older years as you scroll. Pictures without a date always come last.</li>
+        <li><strong>Honest labels.</strong> If the source's own words say a picture is an artist's illustration, a simulation, a chart, a composite or a photo of an event, the card says so. Illustrations and event photos are hidden by default, and you can show them with one click. When the source says nothing, the card says "Image type not stated" rather than guessing.</li>
+        <li><strong>Dates are kept apart.</strong> Each source gives its own kind of date: the release day on NASA Science, "date created" in the NASA library, the day featured on APOD, and the date written on the file at Commons. The site shows each under its own name, sorts by it, and never swaps one for another. None of the sources gives the date of the observation itself, so the site does not show one.</li>
+        <li><strong>Best match</strong> sorting mixes how clearly the object is named (35%), how new the image is (25%), its size in pixels (20%), the kind of source (15%) and how complete its details are (5%).</li>
+      </ul>
+
+      <h2 id="sources">Sources and licensing</h2>
+      <div id="sourceList"></div>
+      <p>Images belong to the people and institutions named in each credit line. NASA material is generally not copyrighted in the United States, but some images in NASA's archives include material owned by others, so keep the credit line when you use a picture. APOD pictures are often owned by the photographer. Images from Commons carry the licence the agency gave them, shown with each picture (for ESA and ESO usually Creative Commons Attribution).</p>
+
+      <h2 id="limits">What the site cannot do yet</h2>
+      <ul>
+        <li>ESA/Hubble, ESA/Webb, ESO and other observatories do not offer an image search that a web page may call directly. The site links to their own search pages instead.</li>
+        <li>The sources do not give the telescope, filter or exposure as separate fields. The site reports a mission or instrument only when the source's keywords, credit or description name it.</li>
+      </ul>
+
+      <p class="sig">Designed by Rajat</p>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <p class="designed">Designed by Rajat</p>
+    <p class="muted">Images come from public archives (NASA, and agency releases kept on Wikimedia Commons) and belong to the owners named in each credit line. <a href="?about#sources" data-nav="about">Sources and licensing</a></p>
+  </div>
+</footer>
+
+<!-- Full-screen viewer -->
+<div id="viewer" class="viewer" role="dialog" aria-modal="true" aria-labelledby="vTitle" hidden>
+  <div class="v-stage" id="vStage">
+    <img id="vImg" alt="" draggable="false">
+    <div class="v-loading" id="vLoading" hidden>Loading the full image…</div>
+  </div>
+  <div class="v-bar v-top">
+    <p class="v-title" id="vTitle"></p>
+    <div class="v-actions">
+      <button type="button" class="vbtn" id="vInfoBtn" aria-pressed="false">Details</button>
+      <button type="button" class="vbtn" id="vClose" aria-label="Close viewer">Close</button>
+    </div>
+  </div>
+  <div class="v-bar v-bottom">
+    <button type="button" class="vbtn" id="vPrev" aria-label="Previous image">‹</button>
+    <div class="v-zoom">
+      <button type="button" class="vbtn" id="vOut" aria-label="Zoom out">−</button>
+      <span id="vPct" class="v-pct">100%</span>
+      <button type="button" class="vbtn" id="vIn" aria-label="Zoom in">+</button>
+      <button type="button" class="vbtn" id="vFit">Fit</button>
+      <button type="button" class="vbtn" id="v1to1">1:1</button>
+    </div>
+    <button type="button" class="vbtn" id="vNext" aria-label="Next image">›</button>
+  </div>
+  <p class="v-res" id="vRes"></p>
+  <aside class="v-info" id="vInfo" hidden></aside>
+</div>
+
+<!-- Settings -->
+<div id="settings" class="modal" role="dialog" aria-modal="true" aria-labelledby="setH" hidden>
+  <div class="modal-box">
+    <h2 id="setH">Settings</h2>
+    <p>Only the Astronomy Picture of the Day service needs a NASA API key. The other sources need none, and APOD pictures also come through NASA Science without a key. Without a key of your own the site uses NASA's shared "DEMO_KEY", which allows only about 30 requests an hour for everyone on the same internet connection.</p>
+    <p>Get a free key at <a href="https://api.nasa.gov" target="_blank" rel="noopener">api.nasa.gov</a> and paste it here. It is saved only in this browser.</p>
+    <label class="field"><span>NASA API key</span><input id="keyInput" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="DEMO_KEY"></label>
+    <div class="modal-actions">
+      <button type="button" class="btn" id="keyClear">Use DEMO_KEY</button>
+      <button type="button" class="btn primary" id="keySave">Save</button>
+      <button type="button" class="btn ghost" id="setClose">Close</button>
+    </div>
+    <p class="muted small" id="keyState"></p>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<noscript><p class="noscript">This site needs JavaScript to search the image archives.</p></noscript>
+
+<script src="js/config.js"></script>
+<script src="js/catalog.js"></script>
+<script src="js/core.js"></script>
+<script src="js/sources.js"></script>
+<script src="js/viewer.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

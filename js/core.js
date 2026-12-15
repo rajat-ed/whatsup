@@ -1,0 +1,453 @@
+/*
+  What's up? (Aakash ma K chha?) — core logic (no page code here, so it can be tested in Node)
+  - name resolution (common names, catalogue numbers, typos, ambiguous names)
+  - relevance: does an image really show the object?
+  - labels that come straight from the source's own words: image type, light, mission
+  - ranking and de-duplication
+*/
+(function (root) {
+  'use strict';
+  var CAT = root.AK_CATALOG;
+
+  /* ---------------- text helpers ---------------- */
+  function stripAccents(s) {
+    return s.normalize ? s.normalize('NFD').replace(/[̀-ͯ]/g, '') : s;
+  }
+  // Key used for looking names up: lower case, no accents, Messier/NGC/IC numbers squeezed.
+  function normKey(s) {
+    s = stripAccents(String(s || '')).toLowerCase();
+    s = s.replace(/[’‘`´]/g, "'").replace(/[–—]/g, '-');
+    s = s.replace(/\bmessier\s*(\d+)/g, 'm$1');
+    s = s.replace(/\bm\s+(\d+)/g, 'm$1');
+    s = s.replace(/\b(ngc|ic)\s*-?\s*(\d+)/g, '$1$2');
+    s = s.replace(/[^a-z0-9*+\/ ]+/g, ' ');
+    s = s.replace(/\s+/g, ' ').trim();
+    s = s.replace(/^the /, '');
+    return s;
+  }
+  function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+  // Builds a regex that finds a term as a whole word or designation, tolerant of
+  // "M 31" / "M31" / "Messier 31" and "NGC 224" / "NGC224".
+  function termRegex(term) {
+    var t = stripAccents(term).trim();
+    var m = /^(?:m|messier)\s*(\d{1,3})(\*?)$/i.exec(t);
+    if (m) { return new RegExp('(?:^|[^A-Za-z0-9])(?:M\\s?' + m[1] + '|Messier\\s' + m[1] + ')' + (m[2] ? '\\*' : '(?![0-9*])'), ''); }
+    var n = /^(ngc|ic)\s*(\d+)$/i.exec(t);
+    if (n) { return new RegExp('(?:^|[^A-Za-z0-9])' + n[1] + '\\s?' + n[2] + '(?![0-9])', 'i'); }
+    var parts = t.split(/\s+/).map(escRe).join('[\\s\\-–]+');
+    var caseSensitive = t.length <= 3; // "Io", "M87", "LMC" must not match "radio" or "io"
+    return new RegExp('(?:^|[^A-Za-z0-9])' + parts.replace(/'/g, "['’]?") + '(?![A-Za-z0-9])', caseSensitive ? '' : 'i');
+  }
+
+  /* ---------------- name resolution ---------------- */
+  var INDEX = null; // key -> [entry ids]
+  function buildIndex() {
+    INDEX = {};
+    CAT.ENTRIES.forEach(function (e) {
+      [e.n].concat(e.a).forEach(function (name) {
+        var k = normKey(name);
+        if (!k) { return; }
+        if (!INDEX[k]) { INDEX[k] = []; }
+        if (INDEX[k].indexOf(e.id) < 0) { INDEX[k].push(e.id); }
+      });
+    });
+  }
+
+  function lev(a, b) {
+    if (Math.abs(a.length - b.length) > 3) { return 9; }
+    var prev = [], cur, i, j;
+    for (j = 0; j <= b.length; j++) { prev[j] = j; }
+    for (i = 1; i <= a.length; i++) {
+      cur = [i];
+      for (j = 1; j <= b.length; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+
+  // Designations that are not in the catalogue still get a proper search (e.g. "M 100", "NGC 2264").
+  function designationObject(q) {
+    var t = stripAccents(q).trim();
+    var m = /^(?:m|messier)\s*(\d{1,3})$/i.exec(t);
+    if (m && +m[1] >= 1 && +m[1] <= 110) {
+      return { id: 'm' + m[1] + '_x', n: 'Messier ' + m[1], c: null, a: ['M' + m[1]], d: 'Messier catalogue object ' + m[1] + '. Not in this site\'s index yet, so results come from a designation search.', l: '', q: ['M' + m[1], 'Messier ' + m[1]], generated: true };
+    }
+    var n = /^(ngc|ic)\s*(\d{1,4})$/i.exec(t);
+    if (n) {
+      var d = n[1].toUpperCase() + ' ' + n[2];
+      return { id: n[1].toLowerCase() + n[2] + '_x', n: d, c: null, a: [], d: d + ' from the New General Catalogue or Index Catalogue. Not in this site\'s index yet, so results come from a designation search.', l: '', q: [d], generated: true };
+    }
+    return null;
+  }
+
+  /*
+    resolve(query) returns:
+      { kind: 'exact', entries: [one] }
+      { kind: 'choose', entries: [several] }        -> show a chooser
+      { kind: 'designation', entries: [generated] }
+      { kind: 'suggest', entries: [close matches] }  -> "did you mean"
+      { kind: 'none', entries: [] }
+  */
+  function resolve(query) {
+    if (!INDEX) { buildIndex(); }
+    var k = normKey(query);
+    if (!k) { return { kind: 'none', entries: [] }; }
+    var ids = INDEX[k];
+    if (ids && ids.length) {
+      var list = ids.map(function (id) { return CAT.BY_ID[id]; });
+      if (list.length === 1 && list[0].see && list[0].see.length && exactNameNeedsChooser(list[0], k)) {
+        list = list.concat(list[0].see.map(function (id) { return CAT.BY_ID[id]; }).filter(Boolean));
+        return { kind: 'choose', entries: list };
+      }
+      return { kind: list.length > 1 ? 'choose' : 'exact', entries: list };
+    }
+    if (CAT.BY_ID[k]) { return { kind: 'exact', entries: [CAT.BY_ID[k]] }; } // an id typed or linked
+    var g = designationObject(query);
+    if (g) { return { kind: 'designation', entries: [g] }; }
+    var sugg = suggest(query, 6);
+    return { kind: sugg.length ? 'suggest' : 'none', entries: sugg };
+  }
+
+  // "M87" alone is ambiguous (galaxy or its black hole); "Messier 87" written in full is not.
+  function exactNameNeedsChooser(entry, key) {
+    if (entry.c === 'constellations') { return false; }
+    var short = ['m87', 'andromeda', 'carina', 'proxima', 'ceres', 'dimorphos', 'centaurus a'];
+    return short.indexOf(key) >= 0;
+  }
+
+  // Autocomplete and "did you mean": prefix matches first, then word matches, then typos.
+  function suggest(query, limit) {
+    if (!INDEX) { buildIndex(); }
+    var k = normKey(query);
+    if (!k) { return []; }
+    var scored = {};
+    Object.keys(INDEX).forEach(function (key) {
+      var s = 0;
+      if (key === k) { s = 100; }
+      else if (key.indexOf(k) === 0) { s = 80 - Math.min(30, key.length - k.length); }
+      else if ((' ' + key).indexOf(' ' + k) >= 0) { s = 50; }
+      else if (k.length >= 4 && key.length >= 4) {
+        var d = lev(k, key.slice(0, Math.max(k.length, Math.min(key.length, k.length + 2))));
+        var d2 = lev(k, key);
+        var best = Math.min(d, d2);
+        if (best <= (k.length >= 7 ? 2 : 1)) { s = 30 - best * 5; }
+      }
+      if (s) {
+        INDEX[key].forEach(function (id) { if (!scored[id] || scored[id] < s) { scored[id] = s; } });
+      }
+    });
+    return Object.keys(scored).sort(function (a, b) { return scored[b] - scored[a] || CAT.BY_ID[a].n.localeCompare(CAT.BY_ID[b].n); })
+      .slice(0, limit || 8).map(function (id) { return CAT.BY_ID[id]; });
+  }
+
+  // A plain-text search for words that are not in the catalogue. Lower confidence, and labelled as such.
+  function freeTextObject(q) {
+    var clean = String(q).replace(/\s+/g, ' ').trim().slice(0, 80);
+    return { id: 'text', n: clean, c: null, a: [], d: 'Text search. This name is not in the site\'s index, so results are images whose title or keywords contain these words.', l: '', q: [clean], generated: true, freeText: true };
+  }
+
+  function matchTerms(entry) {
+    var terms = [entry.n].concat(entry.a || []);
+    if (entry.c === 'constellations') { terms = [entry.n]; }
+    // Drop very generic aliases that would match everything.
+    return terms.filter(function (t) { return t && ['the Sun', 'Sol', 'the Moon', 'Luna'].indexOf(t) < 0 || t === entry.n; });
+  }
+
+  /* ---------------- relevance ---------------- */
+  // Returns { score 0..1, basis } for one normalised record against one object.
+  function relevance(rec, entry) {
+    var title = rec.title || '';
+    var kw = (rec.keywords || []).join(' | ');
+    var desc = rec.description || '';
+    var early = desc.slice(0, 320);
+    var terms = matchTerms(entry);
+    if (entry.freeText) {
+      var words = entry.n.split(/\s+/).filter(function (w) { return w.length > 1; });
+      var all = function (txt) { return words.every(function (w) { return termRegex(w).test(txt); }); };
+      if (all(title)) { return { score: 0.7, basis: 'Title contains the search words' }; }
+      if (all(kw)) { return { score: 0.65, basis: 'Keywords contain the search words' }; }
+      if (all(early)) { return { score: 0.5, basis: 'Description contains the search words' }; }
+      return { score: 0.15, basis: 'Weak text match' };
+    }
+    var res = { score: 0, basis: 'No mention found' };
+    for (var i = 0; i < terms.length; i++) {
+      var re = termRegex(terms[i]);
+      if (re.test(title)) { return excluded(rec, entry, { score: 1, basis: 'Named in the title ("' + terms[i] + '")' }); }
+      if (re.test(kw) && res.score < 0.9) { res = { score: 0.9, basis: 'Listed in the source\'s keywords ("' + terms[i] + '")' }; }
+      else if (re.test(early) && res.score < 0.6) { res = { score: 0.6, basis: 'Named early in the description ("' + terms[i] + '")' }; }
+      else if (re.test(desc) && res.score < 0.3) { res = { score: 0.3, basis: 'Mentioned later in the description' }; }
+    }
+    return excluded(rec, entry, res);
+  }
+  function excluded(rec, entry, res) {
+    if (!entry.x || !res.score) { return res; }
+    var hay = (rec.title || '') + ' | ' + (rec.keywords || []).join(' | ') + ' | ' + (rec.description || '').slice(0, 240);
+    for (var i = 0; i < entry.x.length; i++) {
+      if (termRegex(entry.x[i]).test(hay)) { return { score: Math.min(res.score, 0.2), basis: 'Probably about "' + entry.x[i] + '", not the object' }; }
+    }
+    return res;
+  }
+
+  /* ---------------- labels from the source's own words ---------------- */
+  // Image type. Decided only from words in the title, the first sentence of the
+  // description, or the 508 (accessibility) description. Otherwise "not stated".
+  var CLASS_RULES = [
+    { id: 'illustration', re: /\bartist['’]?s? (?:concept|conception|impression|rendering|illustration|depiction)|\billustration\b|\billustrated\b|\bconcept art\b|\bartwork\b|\brendering\b|\banimation still\b|\bartist concept\b|\(artist/i },
+    { id: 'simulation', re: /\bsimulat(?:ion|ed)\b|\banimation\b|\bcomputer[- ]generated\b|\bcomputer model\b|\bvisualization\b|\bvisualisation\b|\bmodel(?:ed|led)? (?:of|showing)\b/i },
+    { id: 'diagram', re: /\b(?:this|the) (?:graphic|chart|diagram|infographic|plot|graph|map) (?:shows|illustrates|depicts|compares)|\bdiagram\b|\binfographic\b|\bspectrum\b|\btransmission spectrum\b/i },
+    { id: 'composite', re: /\bcomposite\b|\bmosaic\b|\bcombin(?:es|ed|ing) (?:data|images|observations)|\bstitched\b|\bmulti-?wavelength\b/i },
+    { id: 'enhanced', re: /\bfalse[- ]colou?r\b|\benhanced[- ]colou?r\b|\bcolou?rized\b|\brepresentative colou?r\b|\bcolou?r[- ]enhanced\b|\bcolou?r-coded\b|\bexaggerated colou?r\b/i },
+    { id: 'raw', re: /\braw image\b|\bunprocessed\b/i }
+  ];
+  var SELF_RULES = [
+    { id: 'illustration', re: /\bthis artist['’]?s (?:concept|conception|impression|rendering|illustration)\b|\bthis illustration\b/i },
+    { id: 'simulation', re: /\bthis (?:animation|simulation|visuali[sz]ation)\b|\bthis (?:image|view|picture) is a simulation\b/i },
+    { id: 'diagram', re: /\b(?:in|by) this (?:diagram|chart|graphic|infographic|map)\b|\bthis (?:diagram|chart|graphic|infographic|map) (?:shows|illustrates|depicts|compares)\b/i }
+  ];
+  var CLASS_LABEL = {
+    illustration: 'Artist illustration',
+    simulation: 'Simulation or model',
+    diagram: 'Diagram or chart',
+    event: 'Event or facility photo',
+    composite: 'Composite or mosaic',
+    enhanced: 'Enhanced or false colour',
+    raw: 'Raw image',
+    unstated: 'Image type not stated'
+  };
+  var CLASS_HELP = {
+    illustration: 'A drawing or painting made by an artist. It is not a photograph or a measurement.',
+    simulation: 'Made by a computer from a model or data, not taken by a camera.',
+    diagram: 'A chart, map or labelled graphic.',
+    event: 'A photo of people, buildings, hardware or an event. It is not an astronomical image.',
+    composite: 'Built by combining several images or observations, often from different telescopes or filters.',
+    enhanced: 'Colours were changed or assigned to show detail. Space telescopes often record light our eyes cannot see.',
+    raw: 'Straight from the camera, without processing.',
+    unstated: 'The source does not say how this image was made or processed.'
+  };
+
+  var EVENT_RE = /\b(?:astronauts?|press conference|news conference|briefing|ceremony|employees|engineers? (?:and|work|inspect)|technicians?|clean ?room|test stand|launch pad|liftoff|lifts off|rollout|mock-?up|the media and guests|is seen on (?:a|the) screen|on display|exhibit|audience|attendees|speaks|speaking|unveils|signing|visitors|panel discussion|town hall|award|students|interns?|workshop|employee|crew members?|spacesuit|integration and testing|vibration test|acoustic test)\b/i;
+  var EVENT_CENTERS = { HQ: 1, KSC: 1, JSC: 1, AFRC: 1, GRC: 1, LARC: 1, MSFC: 1, SSC: 1, ARC: 1, WSTF: 1, MAF: 1 };
+
+  function classify(rec) {
+    var title = rec.title || '';
+    var first = firstSentence(rec.description || '');
+    var d508 = rec.description508 || '';
+    var hay = title + ' \n ' + first + ' \n ' + d508;
+    for (var i = 0; i < CLASS_RULES.length; i++) {
+      var m = CLASS_RULES[i].re.exec(hay);
+      if (m) {
+        // A "composite" of observations that also mentions an artist's concept in a later clause stays composite.
+        return { cls: CLASS_RULES[i].id, basis: 'Source text says "' + m[0].trim() + '"' };
+      }
+    }
+    // Later sentences count only when they point at the image itself ("in this diagram", "this animation").
+    var rest = (rec.description || '').slice(0, 900);
+    for (var j = 0; j < SELF_RULES.length; j++) {
+      var m2 = SELF_RULES[j].re.exec(rest);
+      if (m2) { return { cls: SELF_RULES[j].id, basis: 'Source text says "' + m2[0].trim() + '"' }; }
+    }
+    var ev = EVENT_RE.exec(title + ' \n ' + first);
+    var center = String(rec.center || '').toUpperCase();
+    if (ev && (EVENT_CENTERS[center] || rec.photographer)) {
+      return { cls: 'event', basis: 'Source text says "' + ev[0] + '"' + (rec.photographer ? ', with a photographer credit' : '') };
+    }
+    if (EVENT_CENTERS[center] && rec.photographer && !/telescope|nebula|galaxy|planet|moon|comet|asteroid|star/i.test(title)) {
+      return { cls: 'event', basis: 'Photographer credit from ' + center + ' and no sky object in the title' };
+    }
+    return { cls: 'unstated', basis: 'No wording about how the image was made' };
+  }
+  function firstSentence(s) {
+    var m = /^[\s\S]{20,400}?[.!?](?:\s|$)/.exec(s);
+    return m ? m[0] : s.slice(0, 400);
+  }
+
+  // Light / wavelength band, only when the words appear in the title or description.
+  var BANDS = [
+    { id: 'xray', name: 'X-ray', re: /\bx-?rays?\b/i },
+    { id: 'gamma', name: 'Gamma ray', re: /\bgamma[- ]rays?\b/i },
+    { id: 'uv', name: 'Ultraviolet', re: /\bultraviolet\b|\bUV\b/ },
+    { id: 'ir', name: 'Infrared', re: /\binfrared\b|\bnear-IR\b|\bmid-IR\b/i },
+    { id: 'radio', name: 'Radio or microwave', re: /\bradio (?:waves?|telescope|image|emission|light|data)\b|\bmicrowave\b|\bsubmillimet(?:er|re)\b/i },
+    { id: 'visible', name: 'Visible light', re: /\bvisible[- ]light\b|\boptical light\b|\bnatural colou?r\b|\btrue colou?r\b/i }
+  ];
+  function bands(rec) {
+    var hay = (rec.title || '') + ' \n ' + (rec.description || '').slice(0, 1200);
+    var out = [];
+    BANDS.forEach(function (b) { if (b.re.test(hay)) { out.push(b.id); } });
+    return out;
+  }
+  function bandName(id) { for (var i = 0; i < BANDS.length; i++) { if (BANDS[i].id === id) { return BANDS[i].name; } } return id; }
+
+  // Mission / telescope, from the source's keywords, centre, credit line or title.
+  var MISSIONS = [
+    ['JWST', 'James Webb Space Telescope', /\bJames Webb\b|\bJWST\b|\bWebb\b|\bNIRCam\b|\bMIRI\b|\bNIRSpec\b|\bNIRISS\b/],
+    ['Hubble', 'Hubble Space Telescope', /\bHubble\b|\bHST\b|\bWFC3\b|\bWide Field Camera 3\b|\bACS\b/],
+    ['Chandra', 'Chandra X-ray Observatory', /\bChandra\b/],
+    ['Spitzer', 'Spitzer Space Telescope', /\bSpitzer\b/],
+    ['Herschel', 'Herschel Space Observatory', /\bHerschel Space\b|\bESA\/Herschel\b/],
+    ['Roman', 'Nancy Grace Roman Space Telescope', /\bRoman Space Telescope\b|\bNancy Grace Roman\b/],
+    ['Euclid', 'Euclid', /\bEuclid\b/],
+    ['Cassini', 'Cassini', /\bCassini\b(?! Division)/],
+    ['Juno', 'Juno', /\bJuno(?:Cam)?\b/],
+    ['Voyager', 'Voyager', /\bVoyager\b/],
+    ['Galileo', 'Galileo (Jupiter orbiter)', /\bGalileo (?:spacecraft|orbiter|mission|probe|imaging)|\bNASA's Galileo\b|^Galileo$/],
+    ['New Horizons', 'New Horizons', /\bNew Horizons\b/],
+    ['MRO', 'Mars Reconnaissance Orbiter', /\bMars Reconnaissance Orbiter\b|\bMRO\b|\bHiRISE\b/],
+    ['Perseverance', 'Perseverance rover', /\bPerseverance\b|\bMars 2020\b/],
+    ['Curiosity', 'Curiosity rover', /\bCuriosity\b|\bMars Science Laboratory\b/],
+    ['Dawn', 'Dawn', /\bDawn (?:spacecraft|mission|mission's|framing)\b|\bNASA's Dawn\b|^Dawn$/],
+    ['OSIRIS-REx', 'OSIRIS-REx', /\bOSIRIS-REx\b|\bOSIRIS-APEX\b/],
+    ['Rosetta', 'Rosetta (ESA)', /\bRosetta\b/],
+    ['Kepler', 'Kepler / K2', /\bKepler (?:space telescope|mission)\b|^Kepler$|\bK2 mission\b/i],
+    ['TESS', 'TESS', /\bTESS\b|\bTransiting Exoplanet Survey Satellite\b/],
+    ['WISE', 'WISE / NEOWISE', /\bWISE\b|\bWide-field Infrared Survey Explorer\b/],
+    ['Fermi', 'Fermi', /\bFermi\b/],
+    ['GALEX', 'GALEX', /\bGALEX\b|\bGalaxy Evolution Explorer\b/],
+    ['SDO', 'Solar Dynamics Observatory', /\bSolar Dynamics Observatory\b|\bSDO\b/],
+    ['SOHO', 'SOHO', /\bSOHO\b/],
+    ['Parker', 'Parker Solar Probe', /\bParker Solar Probe\b/],
+    ['MESSENGER', 'MESSENGER', /\bMESSENGER\b/],
+    ['LRO', 'Lunar Reconnaissance Orbiter', /\bLunar Reconnaissance Orbiter\b|\bLRO\b/],
+    ['DART', 'DART', /\bDART\b|\bDouble Asteroid Redirection Test\b/],
+    ['Lucy', 'Lucy', /\bLucy (?:spacecraft|mission)\b|\bNASA's Lucy\b/],
+    ['Psyche', 'Psyche mission', /\bPsyche (?:spacecraft|mission)\b/],
+    ['Europa Clipper', 'Europa Clipper', /\bEuropa Clipper\b/],
+    ['EHT', 'Event Horizon Telescope', /\bEvent Horizon Telescope\b|\bEHT\b/],
+    ['IXPE', 'IXPE', /\bIXPE\b/],
+    ['ISS', 'International Space Station (crew photo)', /\bInternational Space Station\b|\bISS\d{3}-E-\d+|\bExpedition \d+\b/],
+    ['Apollo', 'Apollo', /\bApollo \d+\b/],
+    ['Mariner', 'Mariner', /\bMariner \d+\b/],
+    ['Pioneer', 'Pioneer', /\bPioneer \d+\b/],
+    ['Magellan', 'Magellan (Venus radar)', /\bMagellan (?:spacecraft|mission|radar)\b/],
+    ['Stardust', 'Stardust', /\bStardust\b/],
+    ['Deep Impact', 'Deep Impact / EPOXI', /\bDeep Impact\b|\bEPOXI\b/],
+    ['SOFIA', 'SOFIA', /\bSOFIA\b/]
+  ];
+  function missions(rec) {
+    var kw = (rec.keywords || []).join(' | ');
+    var hay = [rec.title || '', kw, rec.credit || '', rec.center || '', firstSentence(rec.description || '')].join(' \n ');
+    var out = [];
+    MISSIONS.forEach(function (m) { if (m[2].test(hay) || m[2].test(kw)) { out.push(m[0]); } });
+    // A few NASA centres are a mission in themselves.
+    if (/STScI \(Webb\)/.test(rec.center || '') && out.indexOf('JWST') < 0) { out.push('JWST'); }
+    return out;
+  }
+  function missionName(id) { for (var i = 0; i < MISSIONS.length; i++) { if (MISSIONS[i][0] === id) { return MISSIONS[i][1]; } } return id; }
+
+  // Instruments named in the text (only reported, never guessed).
+  var INSTR = ['NIRCam', 'MIRI', 'NIRSpec', 'NIRISS', 'WFC3', 'ACS', 'WFPC2', 'STIS', 'JunoCam', 'HiRISE', 'Mastcam-Z', 'Mastcam', 'LORRI', 'Ralph', 'MVIC', 'IRAC', 'MIPS', 'PACS', 'SPIRE', 'ACIS', 'HRC', 'AIA', 'HMI', 'LASCO', 'EIT', 'OSIRIS', 'PolyCam', 'MapCam', 'DRACO', 'ISS camera', 'Narrow Angle Camera', 'Wide Angle Camera', 'Imaging Science Subsystem', 'VIMS', 'CTX', 'HRSC', 'OVIRS'];
+  function instruments(rec) {
+    var hay = (rec.title || '') + ' \n ' + (rec.description || '').slice(0, 1500);
+    var out = [];
+    INSTR.forEach(function (n) { if (termRegex(n).test(hay) && out.indexOf(n) < 0) { out.push(n); } });
+    return out;
+  }
+
+  /* ---------------- ranking ---------------- */
+  var WEIGHTS = { relevance: 0.35, recency: 0.25, resolution: 0.20, source: 0.15, completeness: 0.05 };
+  function megapixels(rec) { return rec.width && rec.height ? rec.width * rec.height / 1e6 : null; }
+  function compositeScore(rec, nowYear) {
+    var y = rec.sortDate ? +rec.sortDate.slice(0, 4) : null;
+    var recency = y ? Math.max(0, 1 - (nowYear - y) / 30) : 0;
+    var mp = megapixels(rec);
+    var res = mp ? Math.min(1, Math.log(1 + mp) / Math.log(51)) : 0;
+    var fields = ['description', 'credit', 'width', 'sortDate', 'center'];
+    var have = 0; fields.forEach(function (f) { if (rec[f]) { have++; } });
+    var tier = rec.sourceTier === 1 ? 1 : rec.sourceTier === 2 ? 0.8 : 0.5;
+    return WEIGHTS.relevance * (rec.relevance || 0) + WEIGHTS.recency * recency + WEIGHTS.resolution * res +
+      WEIGHTS.source * tier + WEIGHTS.completeness * (have / fields.length);
+  }
+
+  // Sorting. Items with no date always sort last for date sorts, never first.
+  function sortRecords(list, mode, nowYear) {
+    var arr = list.slice();
+    function byDate(dir) {
+      return function (a, b) {
+        if (!a.sortDate && !b.sortDate) { return (megapixels(b) || 0) - (megapixels(a) || 0); }
+        if (!a.sortDate) { return 1; }
+        if (!b.sortDate) { return -1; }
+        if (a.sortDate !== b.sortDate) { return dir * (a.sortDate < b.sortDate ? -1 : 1); }
+        return ((megapixels(b) || 0) - (megapixels(a) || 0)) || ((b.relevance || 0) - (a.relevance || 0));
+      };
+    }
+    if (mode === 'oldest') { arr.sort(byDate(1)); }
+    else if (mode === 'resolution') {
+      arr.sort(function (a, b) {
+        var ma = megapixels(a), mb = megapixels(b);
+        if (ma == null && mb == null) { return 0; }
+        if (ma == null) { return 1; }
+        if (mb == null) { return -1; }
+        return mb - ma || byDate(-1)(a, b);
+      });
+    } else if (mode === 'relevance') {
+      arr.forEach(function (r) { r._score = compositeScore(r, nowYear); });
+      arr.sort(function (a, b) { return b._score - a._score; });
+    } else if (mode === 'source') {
+      arr.sort(function (a, b) { return a.sourceName.localeCompare(b.sourceName) || byDate(-1)(a, b); });
+    } else { arr.sort(byDate(-1)); }
+    return arr;
+  }
+
+  /* ---------------- de-duplication ---------------- */
+  function normTitle(t) { return normKey(t).replace(/\b(the|a|an|of|in|and)\b/g, '').replace(/\s+/g, ' ').trim(); }
+  // Same record id -> one card. Same title + same day + same pixel size from another source -> one card with "also at".
+  // Different sizes or different days stay separate: they may be different processing versions.
+  // Release numbers that agencies put in titles, file names and links. The same number from two
+  // sources means the same picture, even when the titles are written differently.
+  var RELEASE_ID = /\b(PIA\d{5}|STScI-01[0-9A-Z]{24}|(?:heic|weic|potw|eso|noirlab|noao|opo|ann|sci|esa)\d{4,}[a-z]?|jsc\d{4}e\d{5,}|GSFC_\d{8}_[A-Za-z0-9_]+|iss\d{3}e\d{5,})\b/gi;
+  function releaseIds(r) {
+    var text = [r.title, r.sourceRecordId, r.originalUrl, r.sourceUrl].concat((r.otherPages || []).map(function (p) { return p.url; })).join(' ');
+    var out = {}, m;
+    RELEASE_ID.lastIndex = 0;
+    while ((m = RELEASE_ID.exec(text))) { out[m[1].toLowerCase()] = 1; }
+    if (r.apodDate) { out['apod-' + r.apodDate] = 1; }
+    if (r.sourceId === 'apod' && r.sortDate) { out['apod-' + r.sortDate] = 1; }
+    return Object.keys(out);
+  }
+  // Which copy to keep when two sources hold the same picture: the agency's own record first.
+  var KEEP_ORDER = { 'nasa-science': 1, 'nasa-ivl': 2, apod: 3, commons: 4 };
+  function dedupe(records) {
+    var byKey = {}, out = [];
+    function better(a, b) { // true if a should replace b
+      var pa = KEEP_ORDER[a.sourceId] || 9, pb = KEEP_ORDER[b.sourceId] || 9;
+      if (pa !== pb) { return pa < pb; }
+      return (megapixels(a) || 0) > (megapixels(b) || 0);
+    }
+    function also(keep, drop) {
+      keep.alsoAt = keep.alsoAt || [];
+      if (!keep.alsoAt.some(function (x) { return x.url === drop.sourceUrl; })) { keep.alsoAt.push({ name: drop.sourceName, url: drop.sourceUrl }); }
+      (drop.alsoAt || []).forEach(function (x) { if (!keep.alsoAt.some(function (y) { return y.url === x.url; })) { keep.alsoAt.push(x); } });
+      // Keep the earliest date either copy gives, so a re-upload never makes an old picture look new.
+      if (drop.sortDate && keep.sortDate && drop.sortDate.length === 10 && keep.sortDate.length === 10 && drop.sortDate < keep.sortDate && drop.sourceId !== 'commons') {
+        keep.sortDate = drop.sortDate; keep.sortDateLabel = drop.sortDateLabel + ' (' + drop.sourceShort + ')';
+      }
+    }
+    records.forEach(function (r) {
+      var k1 = r.sourceId + ':' + r.sourceRecordId;
+      if (byKey[k1]) { return; }
+      var keys = [k1, 't:' + normTitle(r.title) + '|' + (r.sortDate || '').slice(0, 10) + '|' + (r.width || '') + 'x' + (r.height || '')];
+      releaseIds(r).forEach(function (id) { keys.push('id:' + id); });
+      var hit = null;
+      for (var i = 1; i < keys.length && !hit; i++) { if (byKey[keys[i]] && byKey[keys[i]].sourceId !== r.sourceId) { hit = byKey[keys[i]]; } }
+      if (hit) {
+        if (better(r, hit)) {
+          also(r, hit);
+          out[out.indexOf(hit)] = r;
+          Object.keys(byKey).forEach(function (k) { if (byKey[k] === hit) { byKey[k] = r; } });
+        } else { also(hit, r); r = hit; }
+      } else { out.push(r); }
+      keys.forEach(function (k) { if (!byKey[k]) { byKey[k] = r; } });
+    });
+    return out;
+  }
+
+  root.AK_CORE = {
+    normKey: normKey, termRegex: termRegex, resolve: resolve, suggest: suggest, freeTextObject: freeTextObject,
+    relevance: relevance, classify: classify, CLASS_LABEL: CLASS_LABEL, CLASS_HELP: CLASS_HELP,
+    bands: bands, bandName: bandName, missions: missions, missionName: missionName, instruments: instruments,
+    sortRecords: sortRecords, compositeScore: compositeScore, WEIGHTS: WEIGHTS, dedupe: dedupe, megapixels: megapixels, releaseIds: releaseIds
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

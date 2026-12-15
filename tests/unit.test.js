@@ -1,0 +1,237 @@
+/*
+  Unit tests for the parts of the site that make decisions: name resolution, relevance,
+  image-type labels, sorting and de-duplication.  Run:  node tests/unit.test.js
+  Uses recorded real NASA answers (tests/fixtures/nasa-recorded.js), never shown on the site.
+*/
+'use strict';
+var assert = require('assert');
+var path = require('path');
+global.window = global;
+require(path.join(__dirname, '../js/config.js'));
+require(path.join(__dirname, '../js/catalog.js'));
+require(path.join(__dirname, '../js/core.js'));
+require(path.join(__dirname, '../js/sources.js'));
+var CORE = global.AK_CORE, CAT = global.AK_CATALOG, SRC = global.AK_SOURCES;
+var FIX = require('./fixtures/nasa-recorded.js');
+var NASA = SRC.byId['nasa-ivl'];
+
+var passed = 0, failed = 0;
+function test(name, fn) {
+  try { fn(); passed++; console.log('  ok   ' + name); }
+  catch (e) { failed++; console.log('  FAIL ' + name + '\n       ' + (e && e.message)); }
+}
+function recs(key) { return FIX[key].map(function (it) { return NASA.normalize(it); }); }
+function byId(list, id) { return list.filter(function (r) { return r.sourceRecordId === id; })[0]; }
+
+console.log('Catalog');
+test('every entry has an id, name, category and description', function () {
+  CAT.ENTRIES.forEach(function (e) { assert(e.id && e.n && e.c && e.d, e.id); });
+});
+test('ids are unique and every cross-reference exists', function () {
+  var seen = {};
+  CAT.ENTRIES.forEach(function (e) {
+    assert(!seen[e.id], 'duplicate ' + e.id); seen[e.id] = 1;
+    (e.see || []).concat(e.o || []).forEach(function (id) { assert(CAT.BY_ID[id], e.id + ' -> ' + id); });
+  });
+});
+
+console.log('Name resolution');
+function kind(q) { return CORE.resolve(q); }
+test('"Andromeda Galaxy" resolves to M31', function () { var r = kind('Andromeda Galaxy'); assert.strictEqual(r.kind, 'exact'); assert.strictEqual(r.entries[0].id, 'm31'); });
+test('catalogue numbers in many spellings resolve: M 31, m31, Messier 31, NGC224, NGC 224', function () {
+  ['M 31', 'm31', 'Messier 31', 'NGC224', 'NGC 224'].forEach(function (q) { assert.strictEqual(kind(q).entries[0].id, 'm31', q); });
+});
+test('"Andromeda" alone asks which one (galaxy or constellation)', function () {
+  var r = kind('Andromeda'); assert.strictEqual(r.kind, 'choose');
+  var ids = r.entries.map(function (e) { return e.id; });
+  assert(ids.indexOf('m31') >= 0 && ids.indexOf('c_andromeda') >= 0, ids.join());
+});
+test('"M87" asks: the galaxy or its black hole', function () {
+  var r = kind('M87'); assert.strictEqual(r.kind, 'choose');
+  var ids = r.entries.map(function (e) { return e.id; });
+  assert(ids.indexOf('m87') >= 0 && ids.indexOf('m87bh') >= 0, ids.join());
+});
+test('"M87*" goes straight to the black hole', function () { assert.strictEqual(kind('M87*').entries[0].id, 'm87bh'); });
+test('"Pillars of Creation" resolves', function () { assert.strictEqual(kind('pillars of creation').entries[0].id, 'pillars'); });
+test('"Saptarishi" finds Ursa Major', function () { assert.strictEqual(kind('Saptarishi').entries[0].id, 'c_ursamajor'); });
+test('a Messier number not in the index becomes a designation search', function () {
+  var r = kind('M 100'); assert.strictEqual(r.kind, 'designation'); assert.strictEqual(r.entries[0].n, 'Messier 100');
+});
+test('a typo gets suggestions ("Betelguese")', function () {
+  var r = kind('Betelguese'); assert.strictEqual(r.kind, 'suggest'); assert.strictEqual(r.entries[0].id, 'betelgeuse');
+});
+test('nonsense gets nothing', function () { assert.strictEqual(kind('qwzxv plork').kind, 'none'); });
+test('accents and case do not matter ("Pōwehi")', function () { assert.strictEqual(kind('POWEHI').entries[0].id, 'm87bh'); });
+
+console.log('Matching words');
+test('"Io" does not match inside "radio"', function () { assert(!CORE.termRegex('Io').test('radio telescope image')); });
+test('"M31" does not match "M310"', function () { assert(!CORE.termRegex('M31').test('star cluster M310')); assert(CORE.termRegex('M31').test('Hubble views M 31')); });
+
+console.log('Relevance (recorded NASA items)');
+test('Andromeda: title match is full strength', function () {
+  var r = recs('andromeda galaxy')[0];
+  var rel = CORE.relevance(r, CAT.BY_ID.m31);
+  assert.strictEqual(rel.score, 1, rel.basis);
+});
+test('Orion Nebula: the Spitzer/Herschel image matches; the school mural does not', function () {
+  var list = recs('orion nebula'), m42 = CAT.BY_ID.m42;
+  assert.strictEqual(CORE.relevance(byId(list, 'PIA25434'), m42).score, 1);
+  assert(CORE.relevance(byId(list, 'jsc2022e060871_B'), m42).score < 0.5);
+});
+
+console.log('Image type (from the source\'s own words)');
+test('Europa Clipper artist\'s concepts are labelled illustrations', function () {
+  var list = recs('europa');
+  ['PIA26442', 'PIA26445', 'PIA26068', 'PIA26431', 'PIA26443', 'PIA26106'].forEach(function (id) { assert.strictEqual(byId(list, id).cls, 'illustration', id); });
+});
+test('"illustrated in this diagram" and "This graphic illustrates" are diagrams', function () {
+  var list = recs('europa');
+  assert.strictEqual(byId(list, 'PIA26436').cls, 'diagram');
+  assert.strictEqual(byId(list, 'PIA26461').cls, 'diagram');
+});
+test('"This image is a simulation" and "(Animation)" are simulations', function () {
+  var list = recs('europa');
+  assert.strictEqual(byId(list, 'PIA26105').cls, 'simulation');
+  assert.strictEqual(byId(list, 'PIA26463').cls, 'simulation');
+});
+test('the school mural is an event/facility photo', function () { assert.strictEqual(byId(recs('orion nebula'), 'jsc2022e060871_B').cls, 'event'); });
+test('a telescope image with no wording about processing says "not stated"', function () { assert.strictEqual(recs('andromeda galaxy')[0].cls, 'unstated'); });
+test('light band and missions come from the text', function () {
+  var r = byId(recs('orion nebula'), 'PIA25434');
+  assert.deepStrictEqual(r.bands, ['ir']);
+  ['Spitzer', 'Herschel', 'WISE'].forEach(function (m) { assert(r.missions.indexOf(m) >= 0, m + ' in ' + r.missions); });
+});
+
+console.log('Normalised record');
+test('NASA library record keeps its own date name and links', function () {
+  var r = byId(recs('orion nebula'), 'PIA25434');
+  assert.strictEqual(r.dates.created, '2022-11-22');
+  assert.strictEqual(r.sortDateLabel, 'Date created');
+  assert.strictEqual(r.sourceUrl, 'https://images.nasa.gov/details/PIA25434');
+  assert.strictEqual(r.width, 9036); assert.strictEqual(r.height, 7646);
+  assert.strictEqual(r.format, 'jpg');
+  assert(/~orig\.jpg$/.test(r.originalUrl));
+  assert.strictEqual(r.dates.observed, undefined, 'no observation date is invented');
+});
+test('Photojournal link is offered and stripped from the description', function () {
+  var r = byId(recs('europa'), 'PIA26442');
+  assert.strictEqual(r.otherPages[0].url, 'https://photojournal.jpl.nasa.gov/catalog/PIA26442');
+  assert(!/photojournal/.test(r.description));
+});
+test('credit line is taken word for word', function () { assert.strictEqual(byId(recs('europa'), 'PIA26461').credit, 'NASA/ESA/JPL-Caltech/Ames/SETI/SwRI/Ryan Sicilia'); });
+
+console.log('Sorting');
+var mixed = [
+  { id: 'a', sortDate: '2020-01-01', width: 100, height: 100, relevance: 1, sourceName: 'B' },
+  { id: 'b', sortDate: null, width: 5000, height: 5000, relevance: 1, sourceName: 'A' },
+  { id: 'c', sortDate: '2024-05-01', width: 200, height: 200, relevance: 0.6, sourceName: 'A' },
+  { id: 'd', sortDate: '2024-05-01', width: 900, height: 900, relevance: 0.9, sourceName: 'C' }
+];
+function ids(l) { return l.map(function (r) { return r.id; }).join(''); }
+test('newest first; same day breaks by size; undated last', function () { assert.strictEqual(ids(CORE.sortRecords(mixed, 'latest', 2026)), 'dcab'); });
+test('oldest first still puts undated last', function () { assert.strictEqual(ids(CORE.sortRecords(mixed, 'oldest', 2026)), 'adcb'); });
+test('largest image first', function () { assert.strictEqual(ids(CORE.sortRecords(mixed, 'resolution', 2026)), 'bdca'); });
+test('composite weights add up to 1', function () {
+  var w = CORE.WEIGHTS; assert(Math.abs(w.relevance + w.recency + w.resolution + w.source + w.completeness - 1) < 1e-9);
+});
+
+console.log('De-duplication');
+test('same record twice becomes one card', function () {
+  var list = recs('europa'); assert.strictEqual(CORE.dedupe(list.concat(recs('europa'))).length, list.length);
+});
+test('same title, day and size from another source becomes "also available from"', function () {
+  var a = recs('andromeda galaxy')[0];
+  var b = JSON.parse(JSON.stringify(a)); b.sourceId = 'other'; b.sourceName = 'Other archive'; b.id = 'other:1'; b.sourceRecordId = '1'; b.sourceUrl = 'https://example.org/1';
+  var out = CORE.dedupe([a, b]);
+  assert.strictEqual(out.length, 1); assert.strictEqual(out[0].alsoAt[0].name, 'Other archive');
+});
+test('different sizes with no shared release number stay separate (may be different processing)', function () {
+  var a = recs('andromeda galaxy')[0];
+  var b = JSON.parse(JSON.stringify(a)); b.sourceId = 'other'; b.id = 'other:2'; b.sourceRecordId = '2'; b.width = 2000;
+  b.title = 'Andromeda galaxy, another processing'; b.sourceUrl = 'https://example.org/2'; b.originalUrl = 'https://example.org/2.jpg'; b.otherPages = [];
+  assert.strictEqual(CORE.dedupe([a, b]).length, 2);
+});
+test('the same release number from two sources becomes one card', function () {
+  var a = recs('andromeda galaxy')[0];
+  var b = JSON.parse(JSON.stringify(a)); b.sourceId = 'commons'; b.id = 'commons:9'; b.sourceRecordId = 'File:Andromeda ' + a.sourceRecordId + '.jpg'; b.width = 1200; b.sourceUrl = 'https://commons.wikimedia.org/wiki/File:x';
+  var out = CORE.dedupe([b, a]);
+  assert.strictEqual(out.length, 1);
+  assert.strictEqual(out[0].sourceId, 'nasa-ivl', 'the agency copy is kept, not the Commons copy');
+  assert(out[0].alsoAt.some(function (x) { return /commons/.test(x.url); }));
+});
+
+console.log('NASA Science (recorded answers, 15 Dec 2026)');
+var EXTRA = require('./fixtures/extra-recorded.js');
+var SCI = SRC.byId['nasa-science'], COM = SRC.byId.commons;
+var M31 = CAT.BY_ID.m31;
+var sci = EXTRA.science.andromeda.map(function (o) { return SCI.normalize(o); }).filter(Boolean);
+function sciId(id) { return sci.filter(function (r) { return r.sourceRecordId === String(id); })[0]; }
+test('all three records are kept', function () { assert.strictEqual(sci.length, 3); });
+test('an APOD post is recognised: title, day featured, source name', function () {
+  var r = sciId(1532275);
+  assert.strictEqual(r.title, 'Deep Andromeda');
+  assert.strictEqual(r.apodDate, '2026-12-07');
+  assert.strictEqual(r.sortDate, '2026-12-07');
+  assert.strictEqual(r.sourceShort, 'APOD');
+  assert.strictEqual(r.dateRows[0].label, 'Featured on APOD');
+});
+test('a Webb release keeps its credit line word for word and its release day', function () {
+  var r = sciId(1511804);
+  assert(/^Image: NASA, ESA, CSA, STScI, Viraj Karambelkar/.test(r.credit));
+  assert.strictEqual(r.sortDate, '2026-11-16');
+  assert.strictEqual(r.width, 3819);
+  assert(/\?w=480&h=480&fit=clip$/.test(r.thumbUrl));
+  assert(/^https:\/\/science\.nasa\.gov\/image-detail\//.test(r.sourceUrl));
+});
+test('an artist\'s concept is labelled an illustration', function () { assert.strictEqual(sciId(1511806).cls, 'illustration'); });
+test('a photo-of-the-day image is not called an illustration', function () { assert.notStrictEqual(sciId(1532275).cls, 'illustration'); });
+test('a non-image or a small icon is skipped', function () {
+  assert.strictEqual(SCI.normalize({ id: 1, source_url: 'https://assets.science.nasa.gov/x.pdf', mime_type: 'application/pdf' }), null);
+  assert.strictEqual(SCI.normalize({ id: 2, source_url: 'https://assets.science.nasa.gov/x.png', mime_type: 'image/png', media_details: { width: 200, height: 200 } }), null);
+  assert.strictEqual(SCI.normalize({ id: 3, source_url: 'https://example.com/x.jpg', mime_type: 'image/jpeg', media_details: { width: 2000, height: 2000 } }), null);
+});
+test('Andromeda images pass the relevance check', function () {
+  [1532275, 1511804].forEach(function (id) { assert(CORE.relevance(sciId(id), M31).score >= 0.5, id); });
+});
+
+console.log('Wikimedia Commons (recorded answers, 15 Dec 2026)');
+var cpages = EXTRA.commons['andromeda galaxy'].query.pages;
+var com = Object.keys(cpages).map(function (k) { return COM.normalize(cpages[k]); }).filter(Boolean);
+function comT(re) { return com.filter(function (r) { return re.test(r.title); })[0]; }
+test('agency images are kept; a personal photo and an old print are left out', function () {
+  assert.strictEqual(com.length, 3);
+  assert(!comT(/NGC 891/), 'personal upload');
+  assert(!comT(/Perseus/), '17th-century print');
+});
+test('ESA Herschel image: credit, licence, the date ESA gave, the ESA release page', function () {
+  var r = comT(/^Cool Andromeda/);
+  assert(/^ESA\/Herschel\/PACS & SPIRE Consortium/.test(r.credit));
+  assert.strictEqual(r.sortDate, '2013-01-28');
+  assert(/CC BY-SA 3\.0 igo/.test(r.rights.text));
+  assert.strictEqual(r.otherPages[0].url, 'https://www.esa.int/media/cool-andromeda-en-374938');
+  assert(!/utm_/.test(r.thumbUrl + r.originalUrl));
+});
+test('ESA Flyeye image is kept (credited to the European Space Agency)', function () { assert.strictEqual(comT(/Flyeye/).sortDate, '2025-06-05'); });
+test('LOFAR survey image dated 8 Dec 2026', function () { assert.strictEqual(comT(/LOFAR/).sortDate, '2026-12-08'); });
+test('loose dates are read safely', function () {
+  assert.strictEqual(SRC._parseLooseDate('28 January 2013 (upload date)'), '2013-01-28');
+  assert.strictEqual(SRC._parseLooseDate('2026-12-08 19:16:04'), '2026-12-08');
+  assert.strictEqual(SRC._parseLooseDate('17<sup>th</sup> century<div style="display: none;">date QS:P,+1650</div>'), null);
+});
+
+console.log('Across sources');
+test('newest first across all sources (the Commons copy date is not used when a date is written)', function () {
+  var all = CORE.dedupe(sci.concat(com).concat(recs('andromeda galaxy')));
+  var sorted = CORE.sortRecords(all, 'latest', 2026);
+  assert.strictEqual(sorted[0].title, comT(/LOFAR/).title);
+  assert.strictEqual(sorted[1].title, 'Deep Andromeda');
+  assert.strictEqual(sorted[2].sourceRecordId, '1511804'); // same day as the concept image; the bigger image goes first
+  var ds = sorted.map(function (r) { return r.sortDate || ''; }).filter(Boolean);
+  for (var i = 1; i < ds.length; i++) { assert(ds[i - 1].slice(0, 10) >= ds[i].slice(0, 10), ds[i - 1] + ' before ' + ds[i]); }
+});
+test('every record from every source has a source name and a credit field', function () {
+  sci.concat(com).forEach(function (r) { assert(r.sourceName && r.sourceShort, r.id); assert('credit' in r, r.id); });
+});
+
+console.log('\n' + passed + ' passed, ' + failed + ' failed');
+process.exit(failed ? 1 : 0);
