@@ -422,7 +422,7 @@ test('"Saturn\'s moon Titan" in a title is about the moon, not Saturn', function
   assert.strictEqual(rr('Saturn Behind the Moon', '', 'saturn').score, 1);
 });
 test('volume layers and briefings are not pictures of the planet', function () {
-  assert.strictEqual(CORE.classify({ title: '1000 Earths fill Jupiter volume (layer 2)', description: '' }).cls, 'diagram');
+  assert.strictEqual(CORE.classify({ title: '1000 Earths fill Jupiter volume (layer 2)', description: '' }).cls, 'illustration');
   assert.strictEqual(CORE.classify({ title: 'Earth Science Overview Oct 2018 Briefing', description: '' }).cls, 'event');
 });
 
@@ -546,7 +546,7 @@ test('small-body results: pictures taken by the Psyche craft, music videos, a sh
 });
 test('nebula and galaxy results: sound albums, videos, posters, look-alike names', function () {
   ['Sonified: Eagle Nebula Pillars', 'New Album of Baby Star Sounds Shared by NASA\'s Chandra (M82 Infrared)', 'Narrated Tour of Carina Nebula Complex (1532287)',
-   '2026-208 Roman FLO Target 6 Orion Nebula: Test Video 2', 'Helix Nebula Mini Poster', 'A flower from WISE – NGC 2237 – Mobile Wallpaper'].forEach(function (t) {
+   '2026-208 Roman FLO Target 6 Orion Nebula: Test Video 2', 'Helix Nebula Mini Poster'].forEach(function (t) {
     assert.strictEqual(CORE.classify({ title: t, description: '' }).cls, 'event', t);
   });
   assert.notStrictEqual(CORE.classify({ title: 'The Carina Nebula', description: 'Webb image of the Carina Nebula.' }).cls, 'event');
@@ -560,6 +560,18 @@ test('a chart titled for one constellation is not a result for its neighbours', 
   assert(r.score <= 0.4, r.basis);
   assert(cr('Perseus Constellation Location', 'Sky chart showing Perseus between Cassiopeia and Andromeda.', 'c_perseus').score >= 0.9);
   assert(cr('The constellations Orion and Canis Major photographed above Lone Rock', '', 'c_canismajor').score === 1);
+});
+test('Jupiter: an "Earths fill Jupiter" graphic is not a photo, and all its layers collapse', function () {
+  assert.strictEqual(CORE.classify({ title: '1000 Earths fill Jupiter volume (layer 2)', description: '' }).cls, 'illustration');
+  var out = CORE.dedupe([{ sourceId: 'nasa-science', sourceRecordId: 'a', title: '1000 Earths fill Jupiter volume (layer 2)' }, { sourceId: 'nasa-science', sourceRecordId: 'b', title: '1000 Earths fill Jupiter volume (layer 14 – all layers)' }]);
+  assert.strictEqual(out.length, 1);
+});
+test('planets: rover camera frames rank below pictures of the planet; poems and suites are not pictures', function () {
+  assert.strictEqual(rr('Mars Perseverance Sol 2063: Rear Left Hazard Avoidance Camera (Hazcam)', '', 'mars').score, 0.6);
+  assert.strictEqual(rr('Mars Perseverance Sol 2023: WATSON Camera', '', 'mars').score, 0.6);
+  assert.strictEqual(rr('Mars in True Color from Hubble', '', 'mars').score, 1);
+  assert.strictEqual(CORE.classify({ title: '“I Saw Venus At Lunchtime” by Rayme Waters', description: '' }).cls, 'event');
+  assert.strictEqual(CORE.classify({ title: 'The final planet in Holst’s suite and in our solar system is Neptune', description: '' }).cls, 'event');
 });
 test('star atlas engravings still count for constellations', function () {
   assert(cr('Orion, from Uranometria (1603), engraving', '', 'c_orion').score > 0);

@@ -227,6 +227,8 @@
   var ART_CAT_RE = /\b(?:paintings?|artworks?|sculptures?|statues?|statuettes|busts|prints of|engravings|etchings|lithographs|woodcuts|frescoes|tapestries|mytholog\w*|deities|gods|goddesses|numismatic\w*|coins|museums?|collections of|portrait paintings|portrait photographs|portraits of|people|postage stamps|stamps of|films?|television|video games?|musical instruments|recorders|watercraft|ships|locomotives|rail transport|mass rapid transit|insects|lepidoptera|moths|butterflies|inaturalist|gbif|iupiter|inscriptions|reliefs|steles|altars|celestia|logos|heraldry|coats of arms|book illustrations|manuscripts|tarot|astrology|horoscopes)\b/i;
   // Star atlases and celestial globes are drawings, but they are maps of the sky.
   var SKY_MAP_RE = /\b(?:star (?:atlas|chart|map)s?|celestial (?:atlas|map|globe|chart)s?|Uranometria|Urania['\u2019]s Mirror|Firmamentum|planisphere|constellation (?:chart|map)s?)\b/i;
+  var RAW_FRAME_RES = { score: 0.6, basis: 'Rover camera frame: a close-up of the ground, kept with the weaker matches' };
+  var RAW_FRAME_RE = /\bSol \d+\b.*\b(?:Cameras?|Hazcam|Navcam|Mastcam(?:-Z)?|WATSON|SuperCam|CacheCam|MAHLI|ChemCam|MARDI|SHERLOC|PIXL)\b/i;
   function notSky(rec, entry) {
     var title = rec.title || '';
     var text = title + ' | ' + (rec.description || '').slice(0, 400);
@@ -275,6 +277,7 @@
         if (possessive.test(title)) { return excluded(rec, entry, { score: 0.6, basis: 'About one of ' + entry.n + '\'s moons' }); }
         // Group pictures of the planets ("The 8 planets plus Pluto") are about none of them.
         if (GROUP_RE.test(title) || distinctBodies(title, entry) >= 2) { return excluded(rec, entry, { score: 0.6, basis: 'One of several worlds in the picture' }); }
+        if (entry.c === 'planets' && RAW_FRAME_RE.test(rec.title || '')) { return excluded(rec, entry, RAW_FRAME_RES); }
         return excluded(rec, entry, { score: 1, basis: 'Named in the title ("' + terms[i] + '")' });
       }
       if (re.test(kw) && res.score < 0.9) { res = { score: 0.9, basis: 'Listed in the source\'s keywords ("' + terms[i] + '")' }; }
@@ -299,6 +302,9 @@
       var distinct = bodies.filter(function (b, i) { return bodies.indexOf(b) === i; });
       if (distinct.length >= 4) { res = { score: 0.4, basis: 'One of ' + distinct.length + ' worlds named in the description' }; }
     }
+    // A rover's numbered camera frame ("Mars Perseverance Sol 2063: Rear Left Hazcam") is a close-up
+    // of rocks and wheels: real, but not the picture of the planet someone opening "Mars" is after.
+    if (entry.c === 'planets' && res.score > 0.6 && RAW_FRAME_RE.test(rec.title || '')) { res = RAW_FRAME_RES; }
     return excluded(rec, entry, res);
   }
   var BODY_RE = /\b(?:Mercury|Venus|Earth|Mars|Jupiter|Saturn|Uranus|Neptune|Pluto|Ceres|Eris|Haumea|Makemake|Sedna|Chiron)\b/g;
@@ -451,7 +457,7 @@
   // Image type. Decided only from words in the title, the first sentence of the
   // description, or the 508 (accessibility) description. Otherwise "not stated".
   var CLASS_RULES = [
-    { id: 'illustration', re: /\bartist['’]?s? (?:concept|conception|impression|rendering|illustration|depiction)|\billustration\b|\billustrated\b|\bconcept art\b|\bfictional\b|\bartwork\b|\brendering\b|\banimation still\b|\bartist concept\b|\(artist/i },
+    { id: 'illustration', re: /\bartist['’]?s? (?:concept|conception|impression|rendering|illustration|depiction)|\billustration\b|\billustrated\b|\bconcept art\b|\bfictional\b|\bartwork\b|\brendering\b|\banimation still\b|\bartist concept\b|\(artist|\b\d[\d,]* Earths (?:fill|fit|inside)\b/i },
     { id: 'simulation', re: /\bsimulat(?:ion|ed)\b|\banimation\b|\bcomputer[- ]generated\b|\bcomputer model\b|\bvisualization\b|\bvisualisation\b|\bmodel(?:ed|led)? (?:of|showing)\b/i },
     { id: 'diagram', re: /\b(?:this|the) (?:graphic|chart|diagram|infographic|plot|graph|map) (?:shows|illustrates|depicts|compares)|\bdiagram\b|\binfographic\b|\bspectrum\b|\btransmission spectrum\b|\b(?:light-(?:second|minute|hour|year)|astronomical unit) definition\b|\bline tracing\b|\bpath of the\b|\b(?:view|map) of the (?:inner |outer |whole )?solar system\b|\bsolar system (?:with a glowing sun|showing)\b|\bto scale\b|\bsize comparison\b|\b(?:size )?compared (?:to|with) (?:Earth|Japan|Korea|the United States|[A-Z][a-z]+ and [A-Z][a-z]+)\b|\borbit(?:al)? (?:diagram|path|plot)\b|\b\d{4} [A-Z]{2}\d* orbit\b|^[^.]{0,40}\borbit$|\(layer \d+\)|\bstatic layer\b|\bfill [A-Za-z]+ volume\b/i },
     { id: 'composite', re: /\bcomposite\b|\bmosaic\b|\bcombin(?:es|ed|ing) (?:data|images|observations)|\bstitched\b|\bmulti-?wavelength\b/i },
@@ -488,7 +494,9 @@
   var HARDWARE_RE = /\b(?:technicians?|engineers?|clean ?room|test stand|launch pad|liftoff|lifts off|rollout|mock-?up|integration and testing|vibration test|thermal vacuum|acoustic test|assembly|assembled|being prepared|prepare[sd]?|shipping|unboxing|installed|installation|crane|team members|press kit|logo|mission patch|briefing|press release graphic|thumbnail|recap|boarding[- ]pass|send your name|poem|gives an overview|interview|webinar|video slate|slate image|title card|celebrating|exploring space together|b-?roll|hot fire|stowed|logos|discuss(?:es|ing)?|launch coverage|roll ?out|lift-?off)\b/i;
   var CENTER_ID_RE = /^(?:jsc|ksc|kls|afrc|grc|msfc|larc|arc|hq|nhq|gsfc|ssc|wstf|maf)[-_]?\d{2,4}[a-z]{0,2}[-_]?\d+[a-z]?$/i;
   var SKY_WORD_RE = /\b(?:telescope|nebula|galaxy|galaxies|planet|moon|comet|asteroid|stars?|sun|solar|eclipse|aurora|sky|Earth|Mars|Jupiter|Saturn|Venus|Mercury)\b/i;
-  var PROMO_RE = /\b(?:briefing|press kit|logos?|mission patch|thumbnail|recap|boarding[- ]pass|send your name|poem|webinar|interview|video slate|slate image|title card|b-?roll|launch coverage|press release graphic|music|song|playlist|sonifi\w*|sounds|album|narrated|test video|this video|poster|wallpaper|celebrating|receives? a shipment|shipment)\b/i;
+  var PROMO_RE = /\b(?:briefing|press kit|logos?|mission patch|thumbnail|recap|boarding[- ]pass|send your name|poem|webinar|interview|video slate|slate image|title card|b-?roll|launch coverage|press release graphic|music|song|playlist|sonifi\w*|sounds|album|Holst|narrated|test video|this video|poster|celebrating|receives? a shipment|shipment)\b/i;
+  // A quoted title with a byline (“I Saw Venus At Lunchtime” by Rayme Waters) is a poem or a song.
+  var QUOTED_WORK_RE = /^\s*[“"][^”"]{3,}[”"]\s*by [A-Z]/;
   var EVENT_CENTERS = { HQ: 1, KSC: 1, JSC: 1, AFRC: 1, GRC: 1, LARC: 1, MSFC: 1, SSC: 1, ARC: 1, WSTF: 1, MAF: 1 };
 
   function classify(rec) {
@@ -497,7 +505,7 @@
     var d508 = rec.description508 || '';
     var hay = title + ' \n ' + first + ' \n ' + d508;
     // A title that names a briefing slide, a logo or a promo is that, whatever the caption says.
-    var promo = PROMO_RE.exec(title);
+    var promo = PROMO_RE.exec(title) || QUOTED_WORK_RE.exec(title);
     if (promo) { return { cls: 'event', basis: 'Title says "' + promo[0] + '": a slide, logo or promo, not a picture of the sky' }; }
     for (var i = 0; i < CLASS_RULES.length; i++) {
       var m = CLASS_RULES[i].re.exec(hay);
@@ -731,7 +739,7 @@
       return true;
     });
   }
-  var LAYER_RE = /\s*\(layer \d+\)\s*$/i;
+  var LAYER_RE = /\s*\(layer \d+[^)]*\)\s*$/i;
   var WALLPAPER_RE = /\s*[–—-]\s*(?:mobile|desktop|phone|tablet|zoom|4k)?\s*(?:wallpaper|background)s?\s*$/i;
 
   root.AK_CORE = {
