@@ -703,8 +703,8 @@ test('sky survey pictures are pinned to the object and labelled as survey images
 });
 test('survey layers follow the field of view', function () {
   var S = SRC.byId.survey;
-  assert.deepStrictEqual(S.keys({ f: 0.3 }, 20), ['hst', 'legacy', 'dss2', 'ps1', 'twomass']);
-  assert.deepStrictEqual(S.keys({ f: 0.3 }, -60), ['hst', 'legacy', 'dss2', 'twomass']);
+  assert.deepStrictEqual(S.keys({ f: 0.2 }, 20), ['hst', 'legacy', 'dss2', 'ps1', 'twomass']);
+  assert.deepStrictEqual(S.keys({ f: 0.2 }, -60), ['hst', 'legacy', 'dss2', 'twomass']);
   assert.deepStrictEqual(S.keys({ f: 25, wide: true }, 0), ['mellinger']);
 });
 test('observatory feeds are read into records with large originals', function () {

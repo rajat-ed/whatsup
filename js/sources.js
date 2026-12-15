@@ -793,7 +793,7 @@
       if (sk.wide) { return ['mellinger']; }
       // The sharper surveys cover only part of the sky; a cut-out from outside them comes back blank
       // and the page drops it (see checkBlank).
-      if (f <= 0.6) { out.push('hst'); }
+      if (f <= 0.25) { out.push('hst'); }
       if (f <= 1) { out.push('legacy'); }
       if (f <= 10) { out.push('dss2'); }
       if (f <= 1.5 && dec > -29) { out.push('ps1'); }

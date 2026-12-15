@@ -169,7 +169,7 @@
   /* ---------- Nebulae ---------- */
   add('m42', 'Orion Nebula', 'nebulae', 'M42|Messier 42|NGC 1976|Great Orion Nebula', 'Nearest large star-forming region, visible to the naked eye in Orion\'s sword.', 'The Trapezium stars at the centre and young stars with dusty disks.',
     { q: ['Orion Nebula', 'M42'], k: 'orion', x: ['Orion spacecraft', 'Orion capsule', 'Orion crew', 'Artemis'] });
-  add('m16', 'Eagle Nebula', 'nebulae', 'M16|Messier 16|NGC 6611', 'Star-forming region home to the Pillars of Creation.', 'The Pillars of Creation and the Spire.', { q: ['Eagle Nebula', 'M16'], k: 'serpens' });
+  add('m16', 'Eagle Nebula', 'nebulae', 'M16|Messier 16|NGC 6611', 'Star-forming region home to the Pillars of Creation.', 'The Pillars of Creation and the Spire.', { q: ['Eagle Nebula', 'M16'], k: 'serpens', see: ['pillars'] });
   add('pillars', 'Pillars of Creation', 'nebulae', 'Pillars of Creation in M16', 'Three columns of gas and dust inside the Eagle Nebula (M16).', 'Newborn stars at the pillar tips, in Hubble and Webb views.', { k: 'serpens' });
   add('carina', 'Carina Nebula', 'nebulae', 'NGC 3372|Eta Carinae Nebula|Great Carina Nebula', 'Huge star-forming nebula in the southern sky.', 'The Cosmic Cliffs, Mystic Mountain and Eta Carinae.', { q: ['Carina Nebula', 'NGC 3372'], k: 'carina', see: ['cosmiccliffs'] });
   add('cosmiccliffs', 'Cosmic Cliffs', 'nebulae', 'NGC 3324', 'Edge of a star-forming cavity in the Carina Nebula, Webb\'s first images.', 'Jets from young stars along the cliff edge.', { q: ['Cosmic Cliffs', 'NGC 3324'], k: 'carina' });
