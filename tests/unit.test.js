@@ -383,6 +383,15 @@ test('a version label ("Labeled version") gets the caption as its title', functi
   var r = N.normalize({ id: 10, source_url: 'https://science.nasa.gov/wp-content/uploads/2026/01/x.jpg', title: { rendered: 'Labeled version' }, caption: { rendered: 'The Big Dipper above the Badlands of South Dakota.' }, mime_type: 'image/jpeg', media_details: { width: 2000, height: 1500 }, date_gmt: '2026-01-01T00:00:00' });
   assert.strictEqual(r.title, 'The Big Dipper above the Badlands of South Dakota (labeled version)');
 });
+test('real captions: nebula and deep-field pictures are inside, sky views stay (NASA Science, 15 Dec 2026)', function () {
+  assert.strictEqual(cr('The Pelican in the Swan', 'Explanation: The Pelican Nebula, also known as IC 5070, lies about 2,000 light-years away in the high and far-off constellation of Cygnus, the Swan. This picture', 'c_cygnus').inside, true);
+  assert.strictEqual(cr('Labeled version', 'Labeled version. This composite of archival Hubble Space Telescope visible and near-infrared images shows a part of the Extended Groth Strip in Ursa Major.', 'c_ursamajor').inside, true);
+  assert.strictEqual(cr('In the region of the sky that includes the constellation Cygnus, only one', 'In the region of the sky that includes the constellation Cygnus, only one gamma-ray pulsar (J1952+3252) was known.', 'c_cygnus').inside, true);
+  assert.strictEqual(cr('A Scorpius Sky Spectacular', 'Explanation: If Scorpius looked this good to the unaided eye, humans might remember it better.', 'c_scorpius').score, 1);
+  assert.strictEqual(cr('Southern Cross in Mauna Loa Skies', 'Explanation: Gazing across this gorgeous skyscape, the Southern Cross and stars of the constellation Centaurus are seen above the outline of Mauna Loa.', 'c_crux').score, 1);
+  var w = cr('A wide-field image of the starry sky including the constellations', 'A wide-field image of the starry sky including the constellations Cygnus and Lyra. Deneb, the brightest star in Cygnus, can be seen at left near the reddish glow of the North America Nebula.', 'c_cygnus');
+  assert(!w.inside && w.score >= 0.5, JSON.stringify(w));
+});
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
