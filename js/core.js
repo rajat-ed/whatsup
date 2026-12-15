@@ -507,9 +507,10 @@
 
   var EVENT_RE = /\b(?:astronauts?|press conference|news conference|briefing|ceremony|employees|engineers? (?:and|work|inspect)|technicians?|clean ?room|test stand|launch pad|liftoff|lifts off|rollout|mock-?up|the media and guests|is seen on (?:a|the) screen|on display|exhibit|audience|attendees|speaks|speaking|unveils|signing|visitors|panel discussion|town hall|award|students|interns?|workshop|employee|crew members?|spacesuit|integration and testing|vibration test|acoustic test)\b/i;
   var HARDWARE_RE = /\b(?:technicians?|engineers?|clean ?room|test stand|launch pad|liftoff|lifts off|rollout|mock-?up|integration and testing|vibration test|thermal vacuum|acoustic test|assembly|assembled|being prepared|prepare[sd]?|shipping|unboxing|installed|installation|crane|team members|press kit|logo|mission patch|briefing|press release graphic|thumbnail|recap|boarding[- ]pass|send your name|poem|gives an overview|interview|webinar|video slate|slate image|title card|celebrating|exploring space together|b-?roll|hot fire|stowed|logos|discuss(?:es|ing)?|launch coverage|roll ?out|lift-?off)\b/i;
+  var PLACE_RE = /headquarters|visitor complex|auditorium|museum|exhibit hall|press site|news center|event/i;
   var CENTER_ID_RE = /^(?:jsc|ksc|kls|afrc|grc|msfc|larc|arc|hq|nhq|gsfc|ssc|wstf|maf)[-_]?\d{2,4}[a-z]{0,2}[-_]?\d+[a-z]?$/i;
   var SKY_WORD_RE = /\b(?:telescope|nebula|galaxy|galaxies|planet|moon|comet|asteroid|stars?|sun|solar|eclipse|aurora|sky|Earth|Mars|Jupiter|Saturn|Venus|Mercury)\b/i;
-  var PROMO_RE = /\b(?:briefing|press kit|logos?|mission patch|thumbnail|recap|boarding[- ]pass|send your name|poem|webinar|interview|video slate|slate image|title card|b-?roll|launch coverage|press release graphic|music|song|playlist|sonifi\w*|sounds|album|Holst|narrated|test video|this video|poster|celebrating|receives? a shipment|shipment)\b/i;
+  var PROMO_RE = /\b(?:briefing|press kit|logos?|mission patch|thumbnail|recap|boarding[- ]pass|send your name|poem|webinar|interview|video slate|slate image|title card|b-?roll|launch coverage|press release graphic|music|song|playlist|sonifi\w*|sounds|album|Holst|narrated|test video|this video|poster|celebrating|receives? a shipment|shipment|policy|policies|update on (?:the )?implementation|press conference|news conference|ceremony|ribbon[- ]cutting|groundbreaking|town hall|testimony|congressional|hearing|gala|reception|award(?:s|ed)?|signing)\b/i;
   // A quoted title with a byline (“I Saw Venus At Lunchtime” by Rayme Waters) is a poem or a song.
   var QUOTED_WORK_RE = /^\s*[“"][^”"]{3,}[”"]\s*by [A-Z]/;
   var EVENT_CENTERS = { HQ: 1, KSC: 1, JSC: 1, AFRC: 1, GRC: 1, LARC: 1, MSFC: 1, SSC: 1, ARC: 1, WSTF: 1, MAF: 1 };
@@ -533,6 +534,16 @@
     // A title that names a briefing slide, a logo or a promo is that, whatever the caption says.
     var promo = PROMO_RE.exec(title) || QUOTED_WORK_RE.exec(title);
     if (promo) { return { cls: 'event', basis: 'Title says "' + promo[0] + '": a slide, logo or promo, not a picture of the sky' }; }
+    // A photographer's picture of people at an event ("... speaks during a press conference",
+    // taken at NASA Headquarters) is that, whatever later wording about models or composites says.
+    var where = String(rec.location || '') + ' ' + String(rec.album || '');
+    var people = EVENT_RE.exec(title + ' \n ' + (rec.description || '').slice(0, 600));
+    if (people && (rec.photographer || PLACE_RE.test(where))) {
+      return { cls: 'event', basis: 'Source text says "' + people[0] + '": a photo of people at an event, not of the sky' };
+    }
+    if (PLACE_RE.test(where) && !SKY_WORD_RE.test(title + ' ' + first)) {
+      return { cls: 'event', basis: 'Taken at ' + String(rec.location || rec.album).slice(0, 60) + ', with no sky object in the caption' };
+    }
     for (var i = 0; i < CLASS_RULES.length; i++) {
       var m = CLASS_RULES[i].re.exec(hay);
       if (m) {
@@ -667,6 +678,12 @@
   }
 
   // Sorting. Items with no date always sort last for date sorts, never first.
+  // Pictures of the object first; diagrams, models and maps next; weaker matches last.
+  var NOT_A_PICTURE = { diagram: 1, simulation: 1, illustration: 1, event: 1 };
+  function tier(r) {
+    if (r.relevance != null && r.relevance < 0.9) { return 2; }
+    return r.cls && NOT_A_PICTURE[r.cls] ? 1 : 0;
+  }
   function sortRecords(list, mode, nowYear) {
     var arr = list.slice();
     function byDate(dir) {
@@ -697,8 +714,7 @@
       // so a recent diagram that only mentions the object never tops the page.
       var newest = byDate(-1);
       arr.sort(function (a, b) {
-        var ta = (a.relevance == null || a.relevance >= 0.9) ? 0 : 1, tb = (b.relevance == null || b.relevance >= 0.9) ? 0 : 1;
-        return ta - tb || newest(a, b);
+        return tier(a) - tier(b) || newest(a, b);
       });
     }
     return arr;
@@ -781,6 +797,6 @@
     normKey: normKey, termRegex: termRegex, resolve: resolve, suggest: suggest, freeTextObject: freeTextObject,
     relevance: relevance, notSky: notSky, classify: classify, CLASS_LABEL: CLASS_LABEL, CLASS_HELP: CLASS_HELP,
     bands: bands, bandName: bandName, missions: missions, missionName: missionName, instruments: instruments,
-    sortRecords: sortRecords, compositeScore: compositeScore, WEIGHTS: WEIGHTS, dedupe: dedupe, megapixels: megapixels, releaseIds: releaseIds
+    sortRecords: sortRecords, sortTier: tier, compositeScore: compositeScore, WEIGHTS: WEIGHTS, dedupe: dedupe, megapixels: megapixels, releaseIds: releaseIds
   };
 })(typeof window !== 'undefined' ? window : globalThis);

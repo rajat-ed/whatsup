@@ -274,14 +274,18 @@ test('loose dates are read safely', function () {
 });
 
 console.log('Across sources');
-test('newest first across all sources (the Commons copy date is not used when a date is written)', function () {
+test('newest first across all sources, pictures before diagrams (the Commons copy date is not used when a date is written)', function () {
   var all = CORE.dedupe(sci.concat(com).concat(recs('andromeda galaxy')));
   var sorted = CORE.sortRecords(all, 'latest', 2026);
   assert.strictEqual(sorted[0].title, comT(/LOFAR/).title);
   assert.strictEqual(sorted[1].title, 'Deep Andromeda');
   assert.strictEqual(sorted[2].sourceRecordId, '1511804'); // same day as the concept image; the bigger image goes first
-  var ds = sorted.map(function (r) { return r.sortDate || ''; }).filter(Boolean);
-  for (var i = 1; i < ds.length; i++) { assert(ds[i - 1].slice(0, 10) >= ds[i].slice(0, 10), ds[i - 1] + ' before ' + ds[i]); }
+  // Within each group (pictures, then diagrams and models), newest first.
+  for (var i = 1; i < sorted.length; i++) {
+    var a = sorted[i - 1], b = sorted[i];
+    assert(CORE.sortTier(a) <= CORE.sortTier(b), 'tier order');
+    if (CORE.sortTier(a) === CORE.sortTier(b) && a.sortDate && b.sortDate) { assert(a.sortDate.slice(0, 10) >= b.sortDate.slice(0, 10), a.sortDate + ' before ' + b.sortDate); }
+  }
 });
 test('every record from every source has a source name and a credit field', function () {
   sci.concat(com).forEach(function (r) { assert(r.sourceName && r.sourceShort, r.id); assert('credit' in r, r.id); });
@@ -577,6 +581,12 @@ test('planets: labelled images, trip charts and comparisons rank below pictures 
   assert.strictEqual(rr('Neptune and its line of orbit are shown in the telescope’s view', '', 'neptune').score, 0.6);
   assert.strictEqual(CORE.classify({ title: 'BepiColombo cartoon selfie from close Venus flyby ESA244324', description: '' }).cls, 'illustration');
   assert.strictEqual(rr('Push into JWST to Saturn and Titan', '', 'saturn').score, 0.6);
+  var hq = { title: 'NASA Update on Implementation of National Space Policy', description: 'NASA Program Manager Dana Weigel speaks during a press conference following an event at the Mary W. Jackson NASA Headquarters building. A composite model of the rover is on display.', photographer: 'NASA/Bill Ingalls', location: 'NASA Headquarters', album: '20260324_25_Ignition_Event' };
+  assert.strictEqual(CORE.classify(hq).cls, 'event');
+  assert.strictEqual(CORE.classify({ title: 'Rover model on view', description: 'A full-size model of the rover.', location: 'Kennedy Space Center Visitor Complex' }).cls, 'event');
+  assert.strictEqual(CORE.classify({ title: '2024 Total Solar Eclipse', description: 'The Moon passes in front of the Sun during a total solar eclipse.', photographer: 'NASA/Bill Ingalls' }).cls !== 'event', true);
+  var tiered = CORE.sortRecords([{ title: 'new diagram', sortDate: '2026-02-01', relevance: 1, cls: 'diagram' }, { title: 'old photo', sortDate: '2019-01-01', relevance: 1, cls: 'unstated' }], 'latest', 2026);
+  assert.strictEqual(tiered[0].title, 'old photo');
   assert.strictEqual(rr('VERITAS Mission Uses Iceland as Venus Stand-in', '', 'venus').score, 0.6);
   var sorted = CORE.sortRecords([{ title: 'old photo', sortDate: '2020-01-01', relevance: 1 }, { title: 'new diagram', sortDate: '2026-01-01', relevance: 0.6 }], 'latest', 2026);
   assert.strictEqual(sorted[0].title, 'old photo');
