@@ -229,6 +229,17 @@
   var SKY_MAP_RE = /\b(?:star (?:atlas|chart|map)s?|celestial (?:atlas|map|globe|chart)s?|Uranometria|Urania['\u2019]s Mirror|Firmamentum|planisphere|constellation (?:chart|map)s?)\b/i;
   var SVS_RES = { score: 0.6, basis: 'A frame from a NASA visualization, kept with the weaker matches' };
   var RAW_FRAME_RES = { score: 0.6, basis: 'Rover camera frame: a close-up of the ground, kept with the weaker matches' };
+  // Graphics about a planet that use a photo as a backdrop: labelled versions, trip charts,
+  // size comparisons, mission overviews and collages. Kept, but with the weaker matches.
+  var PLANET_GRAPHIC_RE = /\b(?:label(?:l)?ed (?:image|map|version)|annotated|journey to|trajectory|road ?map to|comparison|comparing \w+ (?:to|with)|size of|the largest planet|missions? and science|missions? to|collage|montage of missions|fact ?sheet|by the numbers)\b/i;
+  var PLANET_GRAPHIC_RES = { score: 0.6, basis: 'A graphic built around a picture of the planet, kept with the weaker matches' };
+  function planetCap(rec, entry) {
+    if (entry.c !== 'planets') { return null; }
+    var t = rec.title || '';
+    if (RAW_FRAME_RE.test(t)) { return RAW_FRAME_RES; }
+    if (PLANET_GRAPHIC_RE.test(t)) { return PLANET_GRAPHIC_RES; }
+    return null;
+  }
   var RAW_FRAME_RE = /\bSol \d+\b.*\b(?:Cameras?|Hazcam|Navcam|Mastcam(?:-Z)?|WATSON|SuperCam|CacheCam|MAHLI|ChemCam|MARDI|SHERLOC|PIXL)\b/i;
   function notSky(rec, entry) {
     var title = rec.title || '';
@@ -278,7 +289,8 @@
         if (possessive.test(title)) { return excluded(rec, entry, { score: 0.6, basis: 'About one of ' + entry.n + '\'s moons' }); }
         // Group pictures of the planets ("The 8 planets plus Pluto") are about none of them.
         if (GROUP_RE.test(title) || distinctBodies(title, entry) >= 2) { return excluded(rec, entry, { score: 0.6, basis: 'One of several worlds in the picture' }); }
-        if (entry.c === 'planets' && RAW_FRAME_RE.test(rec.title || '')) { return excluded(rec, entry, RAW_FRAME_RES); }
+        var cap = planetCap(rec, entry);
+        if (cap) { return excluded(rec, entry, cap); }
         if (svsFrame(rec)) { return excluded(rec, entry, SVS_RES); }
         return excluded(rec, entry, { score: 1, basis: 'Named in the title ("' + terms[i] + '")' });
       }
@@ -306,7 +318,8 @@
     }
     // A rover's numbered camera frame ("Mars Perseverance Sol 2063: Rear Left Hazcam") is a close-up
     // of rocks and wheels: real, but not the picture of the planet someone opening "Mars" is after.
-    if (entry.c === 'planets' && res.score > 0.6 && RAW_FRAME_RE.test(rec.title || '')) { res = RAW_FRAME_RES; }
+    var cap2 = planetCap(rec, entry);
+    if (res.score > 0.6 && cap2) { res = cap2; }
     return excluded(rec, entry, res);
   }
   var BODY_RE = /\b(?:Mercury|Venus|Earth|Mars|Jupiter|Saturn|Uranus|Neptune|Pluto|Ceres|Eris|Haumea|Makemake|Sedna|Chiron)\b/g;

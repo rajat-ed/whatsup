@@ -566,6 +566,14 @@ test('Jupiter: an "Earths fill Jupiter" graphic is not a photo, and all its laye
   var out = CORE.dedupe([{ sourceId: 'nasa-science', sourceRecordId: 'a', title: '1000 Earths fill Jupiter volume (layer 2)' }, { sourceId: 'nasa-science', sourceRecordId: 'b', title: '1000 Earths fill Jupiter volume (layer 14 – all layers)' }]);
   assert.strictEqual(out.length, 1);
 });
+test('planets: labelled images, trip charts and comparisons rank below pictures of the planet', function () {
+  ['Juice\'s journey to Jupiter- the lunar-Earth flyby ESA279159', 'Labeled Image of Jupiter (Spanish) (noirlab2116f)', 'Jupiter, the LARGEST planet', 'Comparing Mars to Earth', 'Mars Missions and Science'].forEach(function (t) {
+    var id = /Mars/.test(t) ? 'mars' : 'jupiter';
+    assert.strictEqual(rr(t, '', id).score, 0.6, t);
+  });
+  assert.strictEqual(rr('Jupiter Showcases Auroras, Hazes (NIRCam Closeup)', '', 'jupiter').score, 1);
+  assert.strictEqual(rr('Portrait of Jupiter from Cassini', '', 'jupiter').score, 1);
+});
 test('planets: rover camera frames rank below pictures of the planet; poems and suites are not pictures', function () {
   assert.strictEqual(rr('Mars Perseverance Sol 2063: Rear Left Hazard Avoidance Camera (Hazcam)', '', 'mars').score, 0.6);
   assert.strictEqual(rr('Mars Perseverance Sol 2023: WATSON Camera', '', 'mars').score, 0.6);
