@@ -205,7 +205,16 @@ test('NASA Science: a file name used as a title is replaced by the caption\'s fi
     source_url: 'https://assets.science.nasa.gov/a.jpg', mime_type: 'image/jpeg', media_details: { width: 1920, height: 1080 } });
   assert.strictEqual(r.title, 'The Eagle Nebula seen by Hubble in visible light');
   var r2 = SCI.normalize({ id: 10, title: { rendered: 'STScI-01GGF8H15VZ09MET9HFBRQX4S3' }, source_url: 'https://assets.science.nasa.gov/b.jpg', mime_type: 'image/jpeg', media_details: { width: 1920, height: 1080 } });
-  assert.strictEqual(r2.title, 'Untitled image');
+  assert.strictEqual(r2.title, 'NASA Science image');
+  var r4 = SCI.normalize({ id: 13, title: { rendered: 'STScI-J_IRU-MtnsOfCreation_IR-1920x1080_print.jpg' }, caption: { rendered: '<p>Spitzer Infrared image of Mountains of Creation Clusters of forming stars can be seen in the tips of massive dust pillars.</p>' },
+    source_url: 'https://assets.science.nasa.gov/e.jpg', mime_type: 'image/jpeg', media_details: { width: 1920, height: 1080 } });
+  assert.ok(/^Spitzer Infrared image of Mountains of Creation/.test(r4.title) && /…$/.test(r4.title) && r4.title.length <= 73, r4.title);
+  var r5 = SCI.normalize({ id: 14, title: { rendered: 'STScI-H-M16wide_1x-1920x1080-00001_thm.png' }, caption: { rendered: '<p>The Eagle Nebula.</p>' },
+    source_url: 'https://assets.science.nasa.gov/f.png', mime_type: 'image/png', media_details: { width: 1920, height: 1080 } });
+  assert.strictEqual(r5, null);
+  var r6 = SCI.normalize({ id: 15, title: { rendered: 'STScI-H-M16_1x-1920x1080-00001_print.jpg' }, caption: { rendered: '<p>https://assets.science.nasa.gov/x/STScI-H-M16_1x.mp4 This pair of images reveal the Pillars of Creation.</p>' },
+    source_url: 'https://assets.science.nasa.gov/g.jpg', mime_type: 'image/jpeg', media_details: { width: 1920, height: 1080 } });
+  assert.strictEqual(r6.title, 'This pair of images reveal the Pillars of Creation');
   var r3 = SCI.normalize({ id: 11, title: { rendered: 'Listen to the Universe Key Art' }, source_url: 'https://assets.science.nasa.gov/c.jpg', mime_type: 'image/jpeg', media_details: { width: 1920, height: 1080 } });
   assert.strictEqual(r3.title, 'Listen to the Universe Key Art');
 });

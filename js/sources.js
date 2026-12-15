@@ -337,7 +337,10 @@
     var m1 = /^[\s\S]*?[.!?](?=\s|$)/.exec(txt); var first = (m1 ? m1[0] : txt).replace(/[.!?]+$/, '').trim();
     if (first.length >= 8 && first.length <= 80) { return first; }
     var clause = first.split(/[,;:–—]\s/)[0].trim();
-    return clause.length >= 8 && clause.length <= 80 ? clause : null;
+    if (clause.length >= 8 && clause.length <= 80) { return clause; }
+    if (first.length < 8) { return null; }
+    var cut = first.slice(0, 72); var sp = cut.lastIndexOf(' ');
+    return (sp > 30 ? cut.slice(0, sp) : cut).replace(/[\s,;:–—-]+$/, '') + '…';
   }
   function creditFromText(txt) {
     var m = /\b(?:Image\s+)?Credits?(?:\s*(?:&|and)\s*Copyright)?\s*:\s*([^\n]{3,200}?)(?:\s*$|\s{2,}|\.\s)/i.exec(String(txt || ''));
@@ -400,8 +403,12 @@
       var apodDate = null;
       if (apod && MONTHS[apod[2].toLowerCase()]) { apodDate = apod[1] + '-' + pad2(MONTHS[apod[2].toLowerCase()]) + '-' + pad2(+apod[3]); title = apod[4]; }
       var orig = o.original_date && o.original_date.stamp ? new Date(o.original_date.stamp * 1000).toISOString().slice(0, 10) : null;
-      var caption = stripHtml(o.caption && o.caption.rendered).replace(/\s*\[…\]\s*$/, '');
-      if (looksLikeFileName(title)) { title = titleFromText(caption) || titleFromText(stripHtml(o.alt_text)) || 'Untitled image'; }
+      var caption = stripHtml(o.caption && o.caption.rendered).replace(/\s*\[…\]\s*$/, '').replace(/^(?:https?:\/\/\S+\s*)+/, '');
+      if (looksLikeFileName(title)) {
+        // Thumbnail and web-preview copies of a file that is already in the results.
+        if (/[_-](thm|thumb|searchweb|small)\.(jpe?g|png|webp)$/i.test(title)) { return null; }
+        title = titleFromText(caption) || titleFromText(stripHtml(o.alt_text)) || 'NASA Science image';
+      }
       var credit = stripHtml(o.credits || (md && md.credits) || '') || creditFromText(caption) || null;
       var dateRows = [];
       if (apodDate) { dateRows.push({ label: 'Featured on APOD', value: apodDate }); }
