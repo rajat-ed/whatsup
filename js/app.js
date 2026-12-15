@@ -381,7 +381,7 @@
       // A designation the index does not hold: say what the name resolver found it to be.
       if (r.objectType && entry.generated && !entry.freeText && !entry.typeKnown) {
         entry.typeKnown = true;
-        entry.d = entry.n + ' is a ' + r.objectType + '. It is not in this site\'s index yet, so the pictures come from a designation search and from sky surveys at its position.';
+        entry.d = entry.n + (/^[aeiou]/i.test(r.objectType) ? ' is an ' : ' is a ') + r.objectType + '. It is not in this site\'s index yet, so the pictures come from a designation search and from sky surveys at its position.';
         renderObjHead(entry);
       }
       renderSources();
