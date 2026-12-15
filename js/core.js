@@ -284,6 +284,11 @@
     // a radar satellite called Capella.
     var lab = /\b(microscop\w*|pollen|insar)\b/i.exec(rec.title || '');
     if (lab) { return { score: 0, basis: 'A laboratory or Earth-radar picture ("' + lab[0] + '"), not the sky', notSky: true }; }
+    // Commons users upload turned copies of agency pictures ("(rotated)", "(90° rotate)"); the turn
+    // leaves white or black corners and the original is already in the results.
+    if (rec.sourceId === 'commons' && /\((?:rotated|\d+\s*°?\s*rotat\w*)\)/i.test(rec.title || '')) {
+      return { score: 0, basis: 'A turned copy of another picture', notSky: true };
+    }
     var ns = notSky(rec, entry);
     if (ns) { return { score: 0, basis: ns, notSky: true }; }
     if (entry.con) { return constellationRelevance(rec, entry); }

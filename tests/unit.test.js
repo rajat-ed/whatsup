@@ -782,5 +782,12 @@ test('observatory archive search pages are read beyond the newest feed', functio
   assert.strictEqual(n[0].sortDate, '2021-01-27');
 });
 
+test('turned Commons copies are left out', function () {
+  var e = CAT.BY_ID.pillars;
+  assert.strictEqual(CORE.relevance({ sourceId: 'commons', title: 'Pillars of Creation (NIRCam Image) (rotated)', keywords: [], description: '' }, e).notSky, true);
+  assert.strictEqual(CORE.relevance({ sourceId: 'commons', title: 'Pillars of Creation (55477481847) (90° rotate)', keywords: [], description: '' }, e).notSky, true);
+  assert.strictEqual(CORE.relevance({ sourceId: 'commons', title: 'Pillars of Creation (NIRCam Image)', keywords: [], description: '' }, e).score, 1);
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

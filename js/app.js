@@ -443,7 +443,7 @@
     }
     var mean = sum / n, sd = Math.sqrt(Math.max(0, sq / n - mean * mean));
     // The sky-map service fills the parts of the sky a survey never covered with plain white.
-    return sd < 1.5 || mean > 245 || white / n > 0.3;
+    return sd < 1.5 || mean > 245 || white / n > 0.15;
   }
 
   /* ---------------- filtering ---------------- */
