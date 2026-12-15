@@ -394,3 +394,13 @@ body[data-view="home"] .foot { margin-top: clamp(8px, 1.8vh, 24px); padding: 10p
 @media print {
   .top, .filters, .toolbar, .more, .further, .viewer, .foot { display: none; }
 }
+
+/* present view: the picture alone, for a class */
+.viewer .v-bar, .viewer .v-res { transition: opacity .35s ease; }
+.viewer.presenting .v-res { display: none; }
+.viewer.presenting.calm .v-bar { opacity: 0; pointer-events: none; }
+.viewer.presenting.calm .v-stage { cursor: none; }
+.v-cap { position: absolute; left: 16px; bottom: 14px; margin: 0; max-width: 70%; font-size: .78rem; color: rgba(236, 239, 244, .72); background: rgba(5, 6, 8, .55); padding: 3px 9px; border-radius: 6px; pointer-events: none; z-index: 2; }
+.viewer.presenting:not(.calm) .v-cap { bottom: 70px; }
+.vi-seeing { border-left: 2px solid var(--accent, #6aa9ff); padding-left: 12px; }
+.vi-seeing p { margin: .35em 0; }

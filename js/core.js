@@ -17,10 +17,11 @@
   function normKey(s) {
     s = stripAccents(String(s || '')).toLowerCase();
     s = s.replace(/[’‘`´]/g, "'").replace(/[–—]/g, '-');
-    s = s.replace(/\bmessier\s*(\d+)/g, 'm$1');
-    s = s.replace(/\bm\s+(\d+)/g, 'm$1');
-    s = s.replace(/\b(ngc|ic)\s*-?\s*(\d+)/g, '$1$2');
-    s = s.replace(/[^a-z0-9*+\/ ]+/g, ' ');
+    s = s.replace(/\bmessier\s*-?\s*0*(\d+)/g, 'm$1');
+    s = s.replace(/\bm\s*-?\s*0*(\d{1,3})\b/g, 'm$1'); // "M 31", "M-31", "M031"
+    s = s.replace(/\b(ngc|ic)\s*-?\s*0*(\d+)/g, '$1$2'); // "NGC 224", "NGC-0224"
+    // Letters, digits and Devanagari stay, so Nepali names (सूर्य, मंगल, ध्रुवतारा) can be looked up.
+    s = s.replace(/[^a-z0-9*+\/ \u0900-\u097F]+/g, ' ');
     s = s.replace(/\s+/g, ' ').trim();
     s = s.replace(/^the /, '');
     return s;
@@ -45,7 +46,9 @@
   function buildIndex() {
     INDEX = {};
     CAT.ENTRIES.forEach(function (e) {
-      [e.n].concat(e.a).forEach(function (name) {
+      // np: Nepali names (Devanagari and romanised). They are for looking an object up only: they are never
+      // matched against image titles, because some are also English words or mission names ("Chandra").
+      [e.n].concat(e.a, e.np || []).forEach(function (name) {
         var k = normKey(name);
         if (!k) { return; }
         if (!INDEX[k]) { INDEX[k] = []; }
@@ -71,11 +74,11 @@
   // Designations that are not in the catalogue still get a proper search (e.g. "M 100", "NGC 2264").
   function designationObject(q) {
     var t = stripAccents(q).trim();
-    var m = /^(?:m|messier)\s*(\d{1,3})$/i.exec(t);
+    var m = /^(?:m|messier)\s*-?\s*0*(\d{1,3})$/i.exec(t);
     if (m && +m[1] >= 1 && +m[1] <= 110) {
       return { id: 'm' + m[1] + '_x', n: 'Messier ' + m[1], c: null, a: ['M' + m[1]], d: 'Messier catalogue object ' + m[1] + '. Not in this site\'s index yet, so results come from a designation search.', l: '', q: ['M' + m[1], 'Messier ' + m[1]], generated: true };
     }
-    var n = /^(ngc|ic)\s*(\d{1,4})$/i.exec(t);
+    var n = /^(ngc|ic)\s*-?\s*0*(\d{1,4})$/i.exec(t);
     if (n) {
       var d = n[1].toUpperCase() + ' ' + n[2];
       return { id: n[1].toLowerCase() + n[2] + '_x', n: d, c: null, a: [], d: d + ' from the New General Catalogue or Index Catalogue. Not in this site\'s index yet, so results come from a designation search.', l: '', q: [d], generated: true };
@@ -107,6 +110,9 @@
     if (CAT.BY_ID[k]) { return { kind: 'exact', entries: [CAT.BY_ID[k]] }; } // an id typed or linked
     var g = designationObject(query);
     if (g) { return { kind: 'designation', entries: [g] }; }
+    // A word for a kind of object, such as "पुच्छ्रे तारा" (comet) or "graha" (planet), opens that category.
+    var kind = CAT.KIND_WORDS && CAT.KIND_WORDS[String(query).trim().toLowerCase()];
+    if (kind) { return { kind: 'category', cat: kind, entries: [] }; }
     var sugg = suggest(query, 6);
     return { kind: sugg.length ? 'suggest' : 'none', entries: sugg };
   }
@@ -263,6 +269,9 @@
   }
 
   function relevance(rec, entry) {
+    // Survey cut-outs, live Sun and Earth images and rover frames are fetched for one object by its
+    // position or by the instrument that watches it: they show that object by construction.
+    if (rec.forEntry && entry && rec.forEntry === entry.id) { return { score: 1, basis: rec.forBasis || 'Fetched for this object' }; }
     var ns = notSky(rec, entry);
     if (ns) { return { score: 0, basis: ns, notSky: true }; }
     if (entry.con) { return constellationRelevance(rec, entry); }
@@ -499,6 +508,7 @@
     composite: 'Composite or mosaic',
     enhanced: 'Enhanced or false colour',
     raw: 'Raw image',
+    survey: 'Sky survey image',
     unstated: 'Image type not stated'
   };
   var CLASS_HELP = {
@@ -509,6 +519,7 @@
     composite: 'Built by combining several images or observations, often from different telescopes or filters.',
     enhanced: 'Colours were changed or assigned to show detail. Space telescopes often record light our eyes cannot see.',
     raw: 'Straight from the camera, without processing.',
+    survey: 'A cut-out of a map that a telescope made by photographing the whole sky. It shows the object as it really looks in that light, at the survey\'s sharpness.',
     unstated: 'The source does not say how this image was made or processed.'
   };
 
@@ -760,7 +771,7 @@
     return Object.keys(out);
   }
   // Which copy to keep when two sources hold the same picture: the agency's own record first.
-  var KEEP_ORDER = { 'nasa-science': 1, 'nasa-ivl': 2, apod: 3, commons: 4 };
+  var KEEP_ORDER = { 'nasa-science': 1, 'esa-webb': 1, eso: 1, noirlab: 1, 'nasa-ivl': 2, apod: 3, commons: 4 };
   function dedupe(records) {
     var byKey = {}, out = [];
     function better(a, b) { // true if a should replace b
@@ -793,6 +804,7 @@
       } else { out.push(r); }
       keys.forEach(function (k) { if (!byKey[k]) { byKey[k] = r; } });
     });
+    out = nearDuplicates(out, better, also);
     // "X (layer 2)", "X (layer 3)"... are parts of one layered graphic: keep the first.
     var layers = {};
     out = out.filter(function (r) {
@@ -812,6 +824,46 @@
       seen[base] = 1;
       return true;
     });
+  }
+  // The same release copied to another archive often gets a slightly different title
+  // ("APOD: 2025 May 3 – M16" against "Eagle Nebula M16", or a "(ESA/Webb)" tag added). Two cards from
+  // different sources count as one picture when their titles share nearly all their words, they were
+  // dated within about a month of each other, and the pictures have the same shape.
+  var GENERIC_WORD = { image: 1, images: 1, picture: 1, photo: 1, view: 1, nasa: 1, esa: 1, eso: 1, csa: 1, webb: 1, hubble: 1, telescope: 1, space: 1, new: 1, apod: 1, file: 1, jpg: 1, png: 1, tif: 1, with: 1, from: 1, for: 1, its: 1 };
+  function titleWords(t) {
+    var s = String(t || '').replace(/^APOD:\s*\d{4}\s+\w+\s+\d{1,2}\s*[–—-]\s*/i, '').replace(/\((?:[^)]*\b(?:ESA|NASA|ESO|NOIRLab|Webb|Hubble|cropped|version|annotated|labell?ed)\b[^)]*)\)/gi, ' ');
+    var out = {};
+    normTitle(s).split(' ').forEach(function (w) { if (w.length >= 2 && !GENERIC_WORD[w]) { out[w] = 1; } });
+    return out;
+  }
+  function overlap(a, b) {
+    var ka = Object.keys(a), kb = Object.keys(b);
+    if (ka.length < 2 || kb.length < 2) { return 0; }
+    var both = 0;
+    ka.forEach(function (w) { if (b[w]) { both++; } });
+    return both / (ka.length + kb.length - both);
+  }
+  function dayNumber(d) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5 : null; }
+  function nearDuplicates(list, better, also) {
+    var keep = list.slice(), gone = {};
+    var info = keep.map(function (r) { return { w: titleWords(r.title), d: dayNumber(r.sortDate), a: r.width && r.height ? r.width / r.height : null }; });
+    // Compare only cards dated within the same few weeks, so this stays fast on long lists.
+    var byMonth = {};
+    info.forEach(function (x, i) { if (x.d != null) { var b = Math.floor(x.d / 30); (byMonth[b] = byMonth[b] || []).push(i); } });
+    info.forEach(function (x, i) {
+      if (gone[i] || x.d == null) { return; }
+      var b = Math.floor(x.d / 30), cand = [].concat(byMonth[b - 1] || [], byMonth[b] || [], byMonth[b + 1] || []);
+      cand.forEach(function (j) {
+        if (j <= i || gone[j] || gone[i]) { return; }
+        var y = info[j], ri = keep[i], rj = keep[j];
+        if (ri.sourceId === rj.sourceId || Math.abs(x.d - y.d) > 31) { return; }
+        if (x.a && y.a && Math.abs(x.a / y.a - 1) > 0.02) { return; }
+        var need = x.a && y.a ? 0.75 : 0.9;
+        if (overlap(x.w, y.w) < need) { return; }
+        if (better(rj, ri)) { also(rj, ri); gone[i] = 1; } else { also(ri, rj); gone[j] = 1; }
+      });
+    });
+    return keep.filter(function (r, i) { return !gone[i]; });
   }
   var LAYER_RE = /\s*\(layer \d+[^)]*\)\s*$/i;
   var WALLPAPER_RE = /\s*[–—-]\s*(?:mobile|desktop|phone|tablet|zoom|4k)?\s*(?:wallpaper|background)s?\s*$/i;

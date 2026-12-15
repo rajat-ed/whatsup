@@ -101,16 +101,34 @@ Sample real results (recorded for the tests):
 - Since 15 Dec 2026 the site also gets APOD pictures through NASA Science, which needs no key,
   so APOD still appears on the home page and in results when this service does not answer.
 
+## Added 15 Dec 2026 (second round)
+
+Each was read from the published site in a browser before it was added.
+
+- **ESA/Webb, ESO and NOIRLab feeds** (`esawebb.org/images/feed/`, `www.eso.org/public/images/feed/`,
+  `noirlab.edu/public/images/feed/`): RSS lists of their newest 25 images, open to other web pages.
+  The site keeps only items whose own title or text names the object. The screen-size image is shown;
+  the `large` image (about 2000 to 2500 pixels) is the download. Licence CC BY 4.0. These feeds cannot
+  be searched, so older releases still come through Commons.
+- **Sky surveys, through CDS Strasbourg** (`alasky.cds.unistra.fr/hips-image-services/hips2fits`):
+  for every star, nebula, galaxy, cluster and constellation, the object's patch of sky cut from
+  Digitized Sky Survey 2 (visible, 1983 to 1999), Pan-STARRS1 (visible, 2010 to 2014, north of
+  declination -29°), 2MASS (near-infrared, 1997 to 2001) or Mellinger's Milky Way panorama (wide fields).
+  The position comes from the catalogue or from the CDS name resolver (Sesame). A survey picture is
+  less sharp than Hubble or Webb, so small objects look soft; it is labelled "Sky survey image".
+- **SOHO real-time images** (`soho.nascom.nasa.gov/data/realtime/`): today's Sun in visible light,
+  its magnetic field, extreme ultraviolet, and the two coronagraphs. The time is printed on the
+  image; the server does not allow other pages to read it, so the card shows "latest".
+- **NASA EPIC** (`epic.gsfc.nasa.gov/api/natural`): about six whole-Earth pictures from the newest day.
+- **Perseverance raw images** (`mars.nasa.gov/rss/api/?feed=raw_images&category=mars2020`): the
+  rover's newest full-size frames, colour mast cameras first.
+
 ## Linked only
 
-These sites run the same picture-archive software (djangoplicity). It has an HTML search page but
-no open data API that another web page may read, so each results page links to their own search
-instead. Their releases still reach the site through Commons when copied there.
-
-- ESA/Hubble: `https://esahubble.org/images/?search=<name>`
-- ESA/Webb: `https://esawebb.org/images/?search=<name>`
-- ESO: `https://www.eso.org/public/images/?search=<name>`
-- NOIRLab: `https://noirlab.edu/public/images/?search=<name>`
+- ESA/Hubble (`esahubble.org`): no feed or data API that another web page may read. Its releases
+  reach the site through Commons, and each results page links to its search.
+- NASA Scientific Visualization Studio, the Aladin sky atlas, and the full searches of ESA/Webb, ESO
+  and NOIRLab are linked from each results page.
 
 ## Not used, and why
 
@@ -120,6 +138,8 @@ instead. Their releases still reach the site through Commons when copied there.
   library and NASA Science.
 - Chandra, webbtelescope.org and HubbleSite: no public image search API (the old HubbleSite API
   has been retired).
+- Helioviewer, SDO's own image pages, SIMBAD's query service and the NASA Exoplanet Archive: they
+  did not allow reads from another web page when tested on 15 Dec 2026.
 - Copying the pages of sites without an API (scraping) was not done: it breaks when they change
   and their terms do not invite it.
 

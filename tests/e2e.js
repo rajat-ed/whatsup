@@ -111,6 +111,8 @@ async function run() {
   await p.click('.choice:has-text("Andromeda Galaxy")');
   await p.waitForSelector('#grid .card:not(.skel)', { timeout: 30000 });
   check('chooser leads to ?o=m31', /\?o=m31/.test(p.url()), p.url());
+  // sources answer one at a time; wait for the NASA library's answer to join the list
+  await p.waitForFunction(function () { return [].some.call(document.querySelectorAll('#grid .card-title'), function (x) { return x.textContent === 'The Infrared Face of the Andromeda Galaxy'; }); }, null, { timeout: 20000 }).catch(function () {});
   var titles = await p.$$eval('#grid .card-title', function (l) { return l.map(function (x) { return x.textContent; }); });
   check('Andromeda: recorded Spitzer image is shown', titles.indexOf('The Infrared Face of the Andromeda Galaxy') >= 0, titles.join(' | '));
   await p.waitForFunction(function () { return !/searching/.test(document.getElementById('sourceStatus').textContent); }, null, { timeout: 30000 });
@@ -141,6 +143,13 @@ async function run() {
   var sinfo = await p.textContent('#vInfo');
   check('details (NASA Science): release day under its own name', /Published on NASA Science\s*16 Nov(ember)? 2026/.test(sinfo), sinfo.slice(0, 400));
   check('details (NASA Science): full credit line', /Image Processing: Alyssa Pagan \(STScI\)/.test(sinfo));
+  check('details: plain note on what the picture shows, and a Copy credit button', /What you are seeing\s*Andromeda Galaxy:/.test(sinfo) && !!(await p.$('#vInfo [data-act="credit"]')), sinfo.slice(0, 300));
+  await p.click('#vInfoBtn');
+  await p.click('#vPresent');
+  check('Present: viewer goes to the class view with only the credit caption', await p.$eval('#viewer', function (v) { return v.classList.contains('presenting'); }) && /Andromeda Galaxy ·/.test(await p.textContent('#vCap')), await p.textContent('#vCap'));
+  await p.keyboard.press('p');
+  check('Present: P leaves the class view', !(await p.$eval('#viewer', function (v) { return v.classList.contains('presenting'); })));
+  await p.click('#vInfoBtn');
   check('NASA Science image without an article links to the image file, never an image-detail page',
     !(await p.$('#viewer a[href*="/image-detail/"]')) && /Open image at source/.test(await p.textContent('#viewer')));
   await p.click('#vInfoBtn');

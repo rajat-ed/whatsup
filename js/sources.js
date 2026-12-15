@@ -70,7 +70,7 @@
         var p = fetch(url, ctrl ? { signal: ctrl.signal } : undefined).then(function (res) {
           clearTimeout(timer);
           if (!res.ok) { return { ok: false, status: res.status, kind: res.status === 429 ? 'rate' : res.status >= 500 ? 'server' : 'http' }; }
-          return res.json().then(function (data) { return { ok: true, data: data }; }, function () { return { ok: false, kind: 'parse' }; });
+          return (opts.text ? res.text() : res.json()).then(function (data) { return { ok: true, data: data }; }, function () { return { ok: false, kind: 'parse' }; });
         }, function (err) {
           clearTimeout(timer);
           return { ok: false, kind: err && err.name === 'AbortError' ? 'timeout' : 'network' };
@@ -107,6 +107,7 @@
   function enrich(rec) {
     var c = CORE.classify(rec);
     rec.cls = c.cls; rec.clsBasis = c.basis;
+    if (rec.fixedCls) { rec.cls = rec.fixedCls; rec.clsBasis = 'Known from the instrument or survey that made it'; }
     rec.bands = CORE.bands(rec);
     rec.missions = CORE.missions(rec);
     rec.instruments = CORE.instruments(rec);
@@ -693,6 +694,303 @@
     }
   };
 
+  /* =====================================================================
+     Sky surveys  (alasky.cds.unistra.fr hips2fits, cds.unistra.fr Sesame; no key, open to browsers)
+     For objects outside the solar system: the object's patch of sky cut from all-sky surveys made of
+     real telescope photographs. The position comes from the CDS name resolver (Sesame).
+     ===================================================================== */
+  var HIPS = {
+    dss2: { hips: 'CDS/P/DSS2/color', label: 'the Digitized Sky Survey', light: 'visible light', res: 1.0, epoch: 'about 1983 to 1999', year: '1999',
+      credit: 'Digitized Sky Survey 2 (STScI, Caltech/Palomar Observatory, UK Schmidt Telescope); colour map by CDS, Strasbourg',
+      rights: 'Free to use for education and research with the credit line. The survey photographs belong to the Palomar and UK Schmidt surveys, which ask for permission before commercial use.' },
+    ps1: { hips: 'CDS/P/PanSTARRS/DR1/color-z-zg-g', label: 'the Pan-STARRS1 survey', light: 'visible and near-infrared light', res: 0.5, epoch: '2010 to 2014', year: '2014',
+      credit: 'Pan-STARRS1 Surveys (Institute for Astronomy, University of Hawaii); colour map by CDS, Strasbourg',
+      rights: 'Free to use for education and research with the credit line.' },
+    twomass: { hips: 'CDS/P/2MASS/color', label: 'the Two Micron All Sky Survey (2MASS)', light: 'near-infrared light', res: 1.0, epoch: '1997 to 2001', year: '2001',
+      credit: 'Two Micron All Sky Survey (University of Massachusetts and IPAC/Caltech, for NASA and NSF); colour map by CDS, Strasbourg',
+      rights: 'Free to use with the credit line (2MASS acknowledgement).' },
+    mellinger: { hips: 'CDS/P/Mellinger/color', label: 'Axel Mellinger\'s Milky Way panorama', light: 'visible light', res: 36, epoch: '2007 to 2009', year: '2009',
+      credit: 'Axel Mellinger, Milky Way Panorama 2.0; served by CDS, Strasbourg',
+      rights: 'Free for education and research with the credit line. Ask the author before commercial use.' }
+  };
+  var OTYPE = [
+    [/^(?:GlC|GlCl)$/, 'globular star cluster'], [/^(?:OpC|OpCl|Cl\*|As\*)$/, 'open star cluster'], [/^PN$/, 'planetary nebula (gas shed by a dying star)'],
+    [/^HII$/, 'glowing cloud of gas where stars form'], [/^SNR$/, 'supernova remnant'], [/^RNe$/, 'reflection nebula'], [/^DNe$/, 'dark cloud of dust'],
+    [/^(?:ISM|Cld|GNe|MoC)$/, 'cloud of gas and dust'], [/^(?:Sy1|Sy2|SyG|AGN|QSO|LIN|BLL|Bla)$/, 'galaxy with an active centre'],
+    [/^(?:G|GiG|GiP|SBG|SBb|BiC|LSB|EmG|IG|PaG|H2G|bCG|rG|GiC)$/, 'galaxy'], [/^(?:ClG|GrG|CGG|SCG|PCG)$/, 'group or cluster of galaxies'],
+    [/^(?:\*|\*\*|SB\*|EB\*|V\*|Ce\*|RR\*|Mi\*|C\*|WR\*|s\*r|s\*b|s\*y|RG\*|HB\*|WD\*|Be\*|Pe\*|AB\*|LP\*|PM\*|HS\*|Em\*|Y\*O|TT\*)$/, 'star']
+  ];
+  function otypeText(t) { for (var i = 0; i < OTYPE.length; i++) { if (OTYPE[i][0].test(t || '')) { return OTYPE[i][1]; } } return null; }
+  function sesame(name) {
+    var url = 'https://cds.unistra.fr/cgi-bin/nph-sesame/-oxp/SNV?' + encodeURIComponent(name);
+    return getJSON(url, { store: LOCAL, maxAge: 30 * 864e5, timeout: 12000, text: true }).then(function (r) {
+      if (!r.ok) { return { error: r }; }
+      var x = String(r.data || '');
+      var ra = /<jradeg>([-\d.]+)<\/jradeg>/.exec(x), de = /<jdedeg>([-\d.]+)<\/jdedeg>/.exec(x);
+      if (!ra || !de) { return { none: true }; }
+      var ot = /<otype>([^<]+)<\/otype>/.exec(x), on = /<oname>([^<]+)<\/oname>/.exec(x), mt = /<MType>([^<]+)<\/MType>/.exec(x);
+      return { ra: +ra[1], dec: +de[1], otype: ot ? ot[1].trim() : null, oname: on ? on[1].trim() : name, mtype: mt ? mt[1].trim() : null };
+    });
+  }
+  function round(n, d) { var k = Math.pow(10, d); return Math.round(n * k) / k; }
+  var SURVEY = {
+    id: 'survey', name: 'All-sky surveys (DSS, Pan-STARRS, 2MASS, Mellinger) via CDS Strasbourg', short: 'Sky surveys', tier: 1,
+    homepage: 'https://aladin.cds.unistra.fr/AladinLite/',
+    skyOf: function (entry) {
+      if (entry.sky) { return entry.sky; }
+      // A designation (or a typed catalogue name with a number, like "HD 209458") is looked up by position.
+      if (entry.generated && (!entry.freeText || /\d/.test(entry.n))) { return { t: entry.n, f: 0.3 }; }
+      return null;
+    },
+    applies: function (entry) { return !!this.skyOf(entry); },
+    url: function (sv, ra, dec, f, w) {
+      return 'https://alasky.cds.unistra.fr/hips-image-services/hips2fits?hips=' + encodeURIComponent(sv.hips) + '&width=' + w + '&height=' + Math.round(w * 0.75) +
+        '&fov=' + round(f, 4) + '&projection=TAN&coordsys=icrs&ra=' + round(ra, 5) + '&dec=' + round(dec, 5) + '&format=jpg';
+    },
+    record: function (entry, key, pos, f) {
+      var sv = HIPS[key];
+      var w = Math.max(600, Math.min(2000, Math.round(f * 3600 / sv.res)));
+      var h = Math.round(w * 0.75);
+      var con = !!entry.con;
+      var fovText = f >= 1 ? round(f, 1) + '°' : Math.round(f * 60) + ' arcminutes';
+      var where = 'RA ' + round(pos.ra, 3) + '°, Dec ' + round(pos.dec, 3) + '°';
+      var title = con ? entry.n + ': the constellation\'s patch of sky (' + sv.label.replace(/^the /, '') + ')' : entry.n + ' in ' + sv.label + ' (' + sv.light + ')';
+      var desc = (con
+        ? 'A ' + fovText + ' wide view of the sky around ' + entry.n + ', centred at ' + where + ', from ' + sv.label + ', a picture of the whole sky stitched together from photographs taken ' + sv.epoch + '.'
+        : 'A ' + fovText + ' wide patch of sky centred on ' + (pos.oname || entry.n) + ' (' + where + '), cut from ' + sv.label + ', a map of the whole sky made from telescope photographs taken ' + sv.epoch + '.') +
+        ' It shows the sky as it looks in ' + sv.light + '. North is up and east is to the left.' +
+        (f < 0.15 ? ' Small objects look soft here: the survey is much less sharp than Hubble or Webb.' : '');
+      var aladin = 'https://aladin.cds.unistra.fr/AladinLite/?target=' + encodeURIComponent(round(pos.ra, 5) + ' ' + round(pos.dec, 5)) + '&fov=' + round(f, 4) + '&survey=' + encodeURIComponent(sv.hips);
+      var other = [];
+      if (!con && pos.oname) { other.push({ name: 'SIMBAD data for ' + pos.oname, url: 'https://simbad.cds.unistra.fr/simbad/sim-id?Ident=' + encodeURIComponent(pos.oname) }); }
+      var rec = {
+        id: 'survey:' + entry.id + ':' + key, sourceId: 'survey', sourceName: 'Sky survey: ' + sv.label.replace(/^the /, ''), sourceShort: 'Sky surveys', sourceTier: 1,
+        sourceRecordId: entry.id + '-' + key, sourceUrl: aladin, sourceUrlIsFile: false,
+        title: title, description: desc, keywords: [], credit: sv.credit,
+        dates: {}, dateRows: [{ label: 'Survey photographs taken', text: sv.epoch }],
+        dateNote: 'A survey picture is put together from photographs taken over several years, so it has no single date.',
+        sortDate: sv.year, sortDateLabel: 'Survey completed',
+        thumbUrl: this.url(sv, pos.ra, pos.dec, f, 480), mediumUrl: this.url(sv, pos.ra, pos.dec, f, 900),
+        previewUrl: this.url(sv, pos.ra, pos.dec, f, Math.min(w, 1600)), originalUrl: this.url(sv, pos.ra, pos.dec, f, w),
+        width: w, height: h, bytes: null, variants: [], otherPages: other,
+        rights: { text: sv.rights + ' Keep the credit line exactly as given.', url: 'https://aladin.cds.unistra.fr/hips/list', linkName: 'Survey list and credits (CDS)', download: true },
+        forEntry: entry.id, forBasis: 'Cut from an all-sky survey at this object\'s position', fixedCls: 'survey',
+        fetchedAt: new Date().toISOString()
+      };
+      rec = enrich(rec);
+      rec.format = 'jpg';
+      return rec;
+    },
+    keys: function (sk, dec) {
+      var f = sk.f, out = [];
+      if (sk.wide) { return ['mellinger']; }
+      if (f <= 10) { out.push('dss2'); }
+      if (f <= 1.5 && dec > -29) { out.push('ps1'); }
+      if (f <= 3) { out.push('twomass'); }
+      if (f >= 6) { out.push('mellinger'); }
+      return out;
+    },
+    search: function (entry) {
+      var self = this, sk = this.skyOf(entry), t0 = Date.now();
+      if (!sk) { return Promise.resolve({ records: [], total: 0, ms: 0 }); }
+      var pos = sk.ra != null ? Promise.resolve({ ra: sk.ra, dec: sk.dec, oname: null }) : sesame(sk.t);
+      return pos.then(function (p) {
+        if (p.error) { return { error: errorText(p.error, 'The CDS name resolver'), errorKind: p.error.kind, records: [], ms: Date.now() - t0 }; }
+        if (p.none) { return { records: [], total: 0, ms: Date.now() - t0 }; }
+        var recs = self.keys(sk, p.dec).map(function (k) { return self.record(entry, k, p, sk.f); });
+        return { records: recs, total: recs.length, ms: Date.now() - t0, objectType: otypeText(p.otype), position: p };
+      });
+    }
+  };
+
+  /* =====================================================================
+     The Sun today  (soho.nascom.nasa.gov real-time images, no key)
+     The newest images from SOHO and from SDO's HMI camera, refreshed through the day.
+     ===================================================================== */
+  function todayUTC() { var d = new Date(); return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate()); }
+  var SUN_LIVE = {
+    id: 'sun-live', name: 'SOHO real-time images (ESA & NASA)', short: 'SOHO today', tier: 1,
+    homepage: 'https://soho.nascom.nasa.gov/data/realtime-images.html',
+    applies: function (entry) { return entry.id === 'sun'; },
+    VIEWS: [
+      ['hmi_igr', 'The Sun today in visible light (SDO/HMI)', 'The visible surface of the Sun (the photosphere), from the Helioseismic and Magnetic Imager on NASA\'s Solar Dynamics Observatory. Dark patches are sunspots. Shown in natural colour as an orange disk.', 'NASA/SDO and the HMI science team', 'raw'],
+      ['hmi_mag', 'The Sun\'s magnetic field today (SDO/HMI magnetogram)', 'A map of the magnetic field on the Sun\'s surface. Black and white show fields pointing toward and away from us; sunspot groups appear as black-and-white pairs.', 'NASA/SDO and the HMI science team', 'enhanced'],
+      ['eit_304', 'The Sun today in extreme ultraviolet (SOHO/EIT 304)', 'Hot gas in the Sun\'s lower atmosphere, seen in ultraviolet light given off by helium. Prominences show at the edge. The colour is assigned: our eyes cannot see this light.', 'SOHO/EIT consortium (ESA & NASA)', 'enhanced'],
+      ['c2', 'The Sun\'s outer atmosphere today (SOHO/LASCO C2)', 'A coronagraph covers the bright disk (the white circle shows the Sun\'s size) so the faint outer corona shows. Bright clouds moving outward are coronal mass ejections.', 'SOHO/LASCO consortium (ESA & NASA)', 'raw'],
+      ['c3', 'The space around the Sun today (SOHO/LASCO C3)', 'A wider coronagraph view, about 30 times the Sun\'s width. Background stars and sometimes planets or comets are visible.', 'SOHO/LASCO consortium (ESA & NASA)', 'raw']
+    ],
+    search: function (entry) {
+      var day = todayUTC(), stamp = day.replace(/-/g, '') + pad2(new Date().getUTCHours());
+      var recs = this.VIEWS.map(function (v) {
+        var url = 'https://soho.nascom.nasa.gov/data/realtime/' + v[0] + '/1024/latest.jpg?t=' + stamp;
+        var rec = {
+          id: 'sun-live:' + v[0], sourceId: 'sun-live', sourceName: 'SOHO real-time images (ESA & NASA)', sourceShort: 'SOHO today', sourceTier: 1,
+          sourceRecordId: v[0], sourceUrl: 'https://soho.nascom.nasa.gov/data/realtime-images.html', sourceUrlIsFile: false,
+          title: v[1], description: v[2], keywords: [], credit: v[3],
+          dates: {}, dateRows: [{ label: 'Image time', text: 'The newest image on the SOHO real-time page. The time it was taken (in UT) is printed on the image.' }],
+          dateNote: 'These pictures are replaced several times a day, so the one you see is the latest available when the page loaded.',
+          sortDate: day, sortDateLabel: 'Latest real-time image',
+          thumbUrl: url, mediumUrl: url, previewUrl: url, originalUrl: url, width: 1024, height: 1024, bytes: null, variants: [], otherPages: [],
+          rights: { text: 'SOHO and SDO images are free to use with the credit line. SOHO is a project of ESA and NASA.', url: 'https://soho.nascom.nasa.gov/data/data_policy.html', linkName: 'SOHO data use policy', download: true },
+          forEntry: 'sun', forBasis: 'A solar observatory\'s latest image of the Sun', fixedCls: v[4], fetchedAt: new Date().toISOString()
+        };
+        return enrich(rec);
+      });
+      return Promise.resolve({ records: recs, total: recs.length, ms: 0 });
+    }
+  };
+
+  /* =====================================================================
+     Earth today  (epic.gsfc.nasa.gov, no key)
+     Whole-Earth pictures taken through the day by NASA's EPIC camera on NOAA's DSCOVR spacecraft.
+     ===================================================================== */
+  var EARTH_EPIC = {
+    id: 'epic', name: 'NASA EPIC (DSCOVR)', short: 'EPIC Earth', tier: 1,
+    homepage: 'https://epic.gsfc.nasa.gov/',
+    applies: function (entry) { return entry.id === 'earth'; },
+    normalize: function (o) {
+      var m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(o && o.date || '');
+      if (!m || !/^epic_1b_\d{14}$/.test(o.image || '')) { return null; }
+      var base = 'https://epic.gsfc.nasa.gov/archive/natural/' + m[1] + '/' + m[2] + '/' + m[3] + '/';
+      var c = o.centroid_coordinates || {};
+      var day = m[1] + '-' + m[2] + '-' + m[3];
+      var rec = {
+        id: 'epic:' + o.image, sourceId: 'epic', sourceName: 'NASA EPIC (DSCOVR)', sourceShort: 'EPIC Earth', sourceTier: 1,
+        sourceRecordId: o.image, sourceUrl: 'https://epic.gsfc.nasa.gov/', sourceUrlIsFile: false,
+        title: 'Earth on ' + (+m[3]) + ' ' + MONTH_NAMES[+m[2] - 1] + ' ' + m[1] + ', ' + m[4] + ':' + m[5] + ' UT, from DSCOVR\'s EPIC camera',
+        description: 'The whole sunlit side of Earth in natural colour, from NASA\'s EPIC camera on NOAA\'s DSCOVR spacecraft, about 1.5 million km away between Earth and the Sun. ' +
+          (c.lat != null ? 'The centre of the picture is over latitude ' + round(c.lat, 1) + '°, longitude ' + round(c.lon, 1) + '°. ' : '') +
+          'Each colour picture is made from three images taken through red, green and blue filters.',
+        keywords: [], credit: 'NASA EPIC Team; DSCOVR is a NOAA and NASA mission',
+        dates: { taken: day }, dateRows: [{ label: 'Taken (UT)', value: day }], dateNote: 'EPIC gives the exact time each picture was taken.',
+        sortDate: day, sortDateLabel: 'Taken',
+        thumbUrl: base + 'thumbs/' + o.image + '.jpg', mediumUrl: base + 'jpg/' + o.image + '.jpg', previewUrl: base + 'jpg/' + o.image + '.jpg', originalUrl: base + 'png/' + o.image + '.png',
+        width: 2048, height: 2048, bytes: null, variants: [], otherPages: [{ name: 'EPIC image archive', url: 'https://epic.gsfc.nasa.gov/' }],
+        rights: { text: 'EPIC images are NASA material and free to use with the credit line.', url: 'https://epic.gsfc.nasa.gov/about', linkName: 'About EPIC', download: true },
+        forEntry: 'earth', forBasis: 'Taken by a camera that watches the whole Earth', fixedCls: 'composite', fetchedAt: new Date().toISOString()
+      };
+      return enrich(rec);
+    },
+    search: function () {
+      var self = this, t0 = Date.now();
+      return getJSON('https://epic.gsfc.nasa.gov/api/natural', { store: SESSION, maxAge: 3600000, timeout: 15000 }).then(function (r) {
+        if (!r.ok || !Array.isArray(r.data)) { return { error: errorText(r.ok ? { kind: 'parse' } : r, 'NASA EPIC'), errorKind: r.kind, records: [], ms: Date.now() - t0 }; }
+        var all = r.data.map(function (o) { return self.normalize(o); }).filter(Boolean);
+        // Six pictures spread through the day show Earth turning.
+        var step = Math.max(1, Math.floor(all.length / 6)), recs = [];
+        for (var i = 0; i < all.length && recs.length < 6; i += step) { recs.push(all[i]); }
+        return { records: recs, total: recs.length, ms: Date.now() - t0 };
+      });
+    }
+  };
+  var MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+  /* =====================================================================
+     Mars today  (mars.nasa.gov raw images from Perseverance, no key)
+     The newest pictures from the rover's mast cameras, as they come down from Mars.
+     ===================================================================== */
+  var CAM_NAME = { NAVCAM_LEFT: 'Navigation Camera', NAVCAM_RIGHT: 'Navigation Camera', MCZ_LEFT: 'Mastcam-Z', MCZ_RIGHT: 'Mastcam-Z', SUPERCAM_RMI: 'SuperCam', SHERLOC_WATSON: 'WATSON close-up camera' };
+  var MARS_RAW = {
+    id: 'mars-raw', name: 'Perseverance raw images (NASA/JPL-Caltech)', short: 'Perseverance today', tier: 1,
+    homepage: 'https://science.nasa.gov/mission/mars-2020-perseverance/raw-images/',
+    applies: function (entry) { return entry.id === 'mars'; },
+    normalize: function (o) {
+      var cam = o && o.camera && o.camera.instrument;
+      if (!cam || !CAM_NAME[cam] || o.sample_type !== 'Full' || !o.image_files) { return null; }
+      var f = o.image_files, ok = function (u) { return typeof u === 'string' && /^https:\/\/mars\.nasa\.gov\//.test(u) ? u : null; };
+      if (!ok(f.large) && !ok(f.medium)) { return null; }
+      var dim = /\((\d+),(\d+)\)/.exec(o.extended && o.extended.dimension || '');
+      var day = String(o.date_taken_utc || '').slice(0, 10);
+      var rec = {
+        id: 'mars-raw:' + o.imageid, sourceId: 'mars-raw', sourceName: 'Perseverance raw images (NASA/JPL-Caltech)', sourceShort: 'Perseverance today', sourceTier: 1,
+        sourceRecordId: String(o.imageid), sourceUrl: 'https://science.nasa.gov/mission/mars-2020-perseverance/raw-images/' + encodeURIComponent(o.imageid) + '/',
+        sourceUrlIsFile: false,
+        title: 'Mars from Perseverance, sol ' + o.sol + ' (' + CAM_NAME[cam] + ')',
+        description: String(o.caption || '').trim() + ' This is a raw image, sent from Mars without processing.',
+        keywords: [], credit: o.credit || 'NASA/JPL-Caltech',
+        dates: { taken: day }, dateRows: [{ label: 'Taken (UT)', value: day }, { label: 'Mars day of the mission', text: 'Sol ' + o.sol }],
+        dateNote: 'Raw images carry the time the rover took them.',
+        sortDate: day, sortDateLabel: 'Taken',
+        thumbUrl: ok(f.medium) || ok(f.large), mediumUrl: ok(f.medium) || ok(f.large), previewUrl: ok(f.large) || ok(f.medium), originalUrl: ok(f.full_res) || ok(f.large),
+        width: dim ? +dim[1] : null, height: dim ? +dim[2] : null, bytes: null, variants: [], otherPages: [],
+        rights: { text: 'NASA/JPL-Caltech images are free to use with the credit line.', url: 'https://www.jpl.nasa.gov/jpl-image-use-policy/', linkName: 'JPL image use policy', download: true },
+        forEntry: 'mars', forBasis: 'Taken on Mars by the Perseverance rover', fixedCls: 'raw', fetchedAt: new Date().toISOString()
+      };
+      return enrich(rec);
+    },
+    search: function () {
+      var self = this, t0 = Date.now();
+      return getJSON('https://mars.nasa.gov/rss/api/?feed=raw_images&category=mars2020&feedtype=json&num=100', { store: SESSION, maxAge: 1800000, timeout: 15000 }).then(function (r) {
+        if (!r.ok || !r.data || !Array.isArray(r.data.images)) { return { error: errorText(r.ok ? { kind: 'parse' } : r, 'Perseverance raw images'), errorKind: r.kind, records: [], ms: Date.now() - t0 }; }
+        var recs = r.data.images.map(function (o) { return self.normalize(o); }).filter(Boolean);
+        // Colour mast pictures first, then the navigation cameras; at most eight.
+        var rank = function (x) { return /Mastcam|SuperCam/.test(x.title) ? 0 : /Navigation/.test(x.title) ? 1 : 2; };
+        recs.sort(function (a, b) { return rank(a) - rank(b) || (a.sortDate < b.sortDate ? 1 : a.sortDate > b.sortDate ? -1 : 0); });
+        recs = recs.slice(0, 8);
+        return { records: recs, total: recs.length, ms: Date.now() - t0 };
+      });
+    }
+  };
+
+  /* =====================================================================
+     Newest releases from ESA/Webb, ESO and NOIRLab  (RSS feeds, no key, open to browsers)
+     These feeds list only the latest 25 images and cannot be searched, so they add the newest
+     releases that name the object. Older pictures from these observatories come through Commons.
+     ===================================================================== */
+  function feedSource(o) {
+    return {
+      id: o.id, name: o.name, short: o.short, tier: 1, homepage: o.homepage,
+      applies: function (entry) { return !entry.freeText; },
+      parse: function (xml) {
+        var items = String(xml || '').split(/<item>/).slice(1);
+        return items.map(function (it) {
+          var pick = function (tag) { var m = new RegExp('<' + tag + '>([\\s\\S]*?)</' + tag + '>').exec(it); return m ? m[1].replace(/^<!\[CDATA\[|\]\]>$/g, '') : ''; };
+          var enc = /<enclosure[^>]*url="([^"]+)"/.exec(it);
+          var link = decodeEntities(pick('link')).trim().replace(/^http:/, 'https:');
+          if (!enc || !o.hostRe.test(enc[1]) || !/^https:\/\//.test(link)) { return null; }
+          var screen = enc[1].replace(/^http:/, 'https:');
+          var idm = /\/screen\/([^/]+)\.jpg$/.exec(screen);
+          if (!idm) { return null; }
+          var text = stripHtml(decodeEntities(pick('description')));
+          var pub = new Date(decodeEntities(pick('pubDate')));
+          var day = isNaN(pub.getTime()) ? null : pub.toISOString().slice(0, 10);
+          var title = stripHtml(decodeEntities(pick('title')));
+          var rec = {
+            id: o.id + ':' + idm[1], sourceId: o.id, sourceName: o.name, sourceShort: o.short, sourceTier: 1,
+            sourceRecordId: idm[1], sourceUrl: link, sourceUrlIsFile: false,
+            title: title, description: text.replace(/\[Image Description:[\s\S]*?\]\s*$/, '').trim(), description508: (/\[Image Description:\s*([\s\S]*?)\]/.exec(text) || [])[1] || '',
+            keywords: [], credit: creditFromText(text) || o.credit,
+            dates: { published: day }, dateRows: [{ label: 'Released by ' + o.short, value: day }],
+            dateNote: o.short + ' gives the release day, not the day of the observation.',
+            sortDate: day, sortDateLabel: 'Released by ' + o.short,
+            thumbUrl: screen.replace('/screen/', '/thumb700x/'), mediumUrl: screen, previewUrl: screen, originalUrl: screen.replace('/screen/', '/large/'),
+            width: null, height: null, bytes: null, variants: [], otherPages: [],
+            rights: { text: o.rights, url: o.terms, linkName: 'Image use terms (' + o.short + ')', download: true },
+            fetchedAt: new Date().toISOString()
+          };
+          return enrich(rec);
+        }).filter(Boolean);
+      },
+      search: function (entry) {
+        var self = this, t0 = Date.now();
+        return getJSON(o.url, { store: SESSION, maxAge: 1800000, timeout: 15000, text: true }).then(function (r) {
+          if (!r.ok) { return { error: errorText(r, o.short), errorKind: r.kind, records: [], ms: Date.now() - t0 }; }
+          var recs = self.parse(r.data).filter(function (rec) { return CORE.relevance(rec, entry).score >= 0.6; });
+          return { records: recs, total: recs.length, ms: Date.now() - t0 };
+        });
+      }
+    };
+  }
+  var WEBB_FEED = feedSource({ id: 'esa-webb', name: 'ESA/Webb newest images', short: 'ESA/Webb', homepage: 'https://esawebb.org/images/', url: 'https://esawebb.org/images/feed/',
+    hostRe: /^https?:\/\/cdn\.esawebb\.org\/archives\/images\/screen\//, credit: 'ESA/Webb, NASA & CSA',
+    rights: 'ESA/Webb images are released under the Creative Commons Attribution 4.0 licence: free to use, with the credit line.', terms: 'https://esawebb.org/copyright/' });
+  var ESO_FEED = feedSource({ id: 'eso', name: 'ESO newest images', short: 'ESO', homepage: 'https://www.eso.org/public/images/', url: 'https://www.eso.org/public/images/feed/',
+    hostRe: /^https?:\/\/cdn\.eso\.org\/images\/screen\//, credit: 'ESO',
+    rights: 'ESO images are released under the Creative Commons Attribution 4.0 licence: free to use, with the credit line.', terms: 'https://www.eso.org/public/copyright/' });
+  var NOIRLAB_FEED = feedSource({ id: 'noirlab', name: 'NOIRLab newest images', short: 'NOIRLab', homepage: 'https://noirlab.edu/public/images/', url: 'https://noirlab.edu/public/images/feed/',
+    hostRe: /^https?:\/\/storage\.noirlab\.edu\/media\/archives\/images\/screen\//, credit: 'NOIRLab/NSF/AURA',
+    rights: 'NOIRLab images are released under the Creative Commons Attribution 4.0 licence: free to use, with the credit line.', terms: 'https://noirlab.edu/public/copyright/' });
+
   /* Archives a browser cannot query directly (no open API with cross-site access).
      They are offered as "look further" links with the object name filled in.
      Each pattern was opened and checked on 14 Dec 2026. */
@@ -701,14 +999,19 @@
     { name: 'ESA/Hubble', url: function (q) { return 'https://esahubble.org/images/?search=' + encodeURIComponent(q); } },
     { name: 'ESA/Webb', url: function (q) { return 'https://esawebb.org/images/?search=' + encodeURIComponent(q); } },
     { name: 'ESO', url: function (q) { return 'https://www.eso.org/public/images/?search=' + encodeURIComponent(q); } },
+    { name: 'NASA visualizations (SVS)', url: function (q) { return 'https://svs.gsfc.nasa.gov/search/?search=' + encodeURIComponent(q); } },
+    { name: 'Aladin sky atlas', url: function (q) { return 'https://aladin.cds.unistra.fr/AladinLite/?target=' + encodeURIComponent(q); } },
     { name: 'APOD archive', url: function () { return 'https://science.nasa.gov/apod/archive/'; } }
   ];
 
   root.AK_SOURCES = {
-    list: [NASA_SCIENCE, NASA_IVL, COMMONS, APOD],
-    byId: { 'nasa-science': NASA_SCIENCE, 'nasa-ivl': NASA_IVL, commons: COMMONS, apod: APOD },
+    list: [NASA_SCIENCE, NASA_IVL, WEBB_FEED, ESO_FEED, NOIRLAB_FEED, SUN_LIVE, EARTH_EPIC, MARS_RAW, SURVEY, COMMONS, APOD],
+    byId: { 'nasa-science': NASA_SCIENCE, 'nasa-ivl': NASA_IVL, commons: COMMONS, apod: APOD, 'esa-webb': WEBB_FEED, eso: ESO_FEED, noirlab: NOIRLAB_FEED,
+      'sun-live': SUN_LIVE, epic: EARTH_EPIC, 'mars-raw': MARS_RAW, survey: SURVEY },
     // Sources searched once per object (all at the same time); the NASA library loads year by year.
-    oneShot: [NASA_SCIENCE, COMMONS, APOD],
+    // A source with applies() is asked only for the objects it covers.
+    oneShot: [NASA_SCIENCE, COMMONS, APOD, WEBB_FEED, ESO_FEED, NOIRLAB_FEED, SUN_LIVE, EARTH_EPIC, MARS_RAW, SURVEY],
+    sesame: sesame, otypeText: otypeText,
     LINK_OUTS: LINK_OUTS,
     apodKey: apodKey,
     hasOwnApodKey: function () {

@@ -54,8 +54,8 @@ test('"M87" asks: the galaxy or its black hole', function () {
 test('"M87*" goes straight to the black hole', function () { assert.strictEqual(kind('M87*').entries[0].id, 'm87bh'); });
 test('"Pillars of Creation" resolves', function () { assert.strictEqual(kind('pillars of creation').entries[0].id, 'pillars'); });
 test('"Saptarishi" finds Ursa Major', function () { assert.strictEqual(kind('Saptarishi').entries[0].id, 'c_ursamajor'); });
-test('a Messier number not in the index becomes a designation search', function () {
-  var r = kind('M 100'); assert.strictEqual(r.kind, 'designation'); assert.strictEqual(r.entries[0].n, 'Messier 100');
+test('a catalogue number not in the index becomes a designation search', function () {
+  var r = kind('NGC 6503'); assert.strictEqual(r.kind, 'designation'); assert.strictEqual(r.entries[0].n, 'NGC 6503');
 });
 test('a typo gets suggestions ("Betelguese")', function () {
   var r = kind('Betelguese'); assert.strictEqual(r.kind, 'suggest'); assert.strictEqual(r.entries[0].id, 'betelgeuse');
@@ -636,6 +636,87 @@ test('frames from NASA visualizations rank below observations', function () {
 test('star atlas engravings still count for constellations', function () {
   assert(cr('Orion, from Uranometria (1603), engraving', '', 'c_orion').score > 0);
   assert.strictEqual(cr('Orion the hunter, Greek mythology, oil on canvas', '', 'c_orion').score, 0);
+});
+
+console.log('Names, designations and Nepali');
+test('padded and hyphenated designations resolve: M-031, M031, ngc0891, Messier-42', function () {
+  assert.strictEqual(kind('M-031').entries[0].id, 'm31');
+  assert.strictEqual(kind('M031').entries[0].id, 'm31');
+  assert.strictEqual(kind('ngc0891').entries[0].id, 'ngc891');
+  assert.strictEqual(kind('Messier-42').entries[0].id, 'm42');
+});
+test('all 110 Messier objects are in the index', function () {
+  for (var i = 1; i <= 110; i++) { var r = kind('Messier ' + i); assert(r.kind === 'exact' || r.kind === 'choose', 'M' + i); assert(!r.entries[0].generated, 'M' + i + ' generated'); }
+});
+test('Nepali names resolve, in Devanagari and in Roman letters', function () {
+  assert.strictEqual(kind('मंगल').entries[0].id, 'mars');
+  assert.strictEqual(kind('Mangal').entries[0].id, 'mars');
+  assert.strictEqual(kind('शनि').entries[0].id, 'saturn');
+  assert.strictEqual(kind('dhruva tara').entries[0].id, 'polaris');
+  assert.strictEqual(kind('सप्तर्षि').entries[0].id, 'c_ursamajor');
+});
+test('Nepali names are for lookup only, never matched against picture titles', function () {
+  var r = { title: 'Mangal festival in Kathmandu', description: '', keywords: [] };
+  assert.strictEqual(CORE.relevance(r, CAT.BY_ID.mars).score, 0);
+});
+test('a kind word opens that category', function () {
+  var r = kind('galaxies'); assert.strictEqual(r.kind, 'category'); assert.strictEqual(r.cat, 'galaxies');
+});
+
+console.log('Duplicates across archives');
+function dupRec(src, id, title, day, w, h) { return { id: src + ':' + id, sourceId: src, sourceRecordId: id, title: title, description: '', sortDate: day, width: w, height: h, keywords: [], cls: 'unstated', previewUrl: 'https://x.org/' + src + id + '.jpg', originalUrl: 'https://x.org/' + src + id + '.jpg' }; }
+test('the same release in two archives is shown once', function () {
+  var a = dupRec('nasa-science', '1', 'Webb Captures the Spiral Galaxy NGC 628 in Infrared', '2025-03-04', 4000, 3000);
+  var b = dupRec('commons', '2', 'Webb captures the spiral galaxy NGC 628 in infrared (ESA crop)', '2025-03-10', 2000, 1500);
+  var out = CORE.dedupe([a, b]);
+  assert.strictEqual(out.length, 1);
+  assert.strictEqual(out[0].sourceId, 'nasa-science');
+});
+test('different pictures with similar titles stay apart', function () {
+  var a = dupRec('nasa-science', '1', 'Hubble views the spiral galaxy NGC 628', '2025-03-04', 4000, 3000);
+  var b = dupRec('commons', '2', 'Hubble views the spiral galaxy NGC 628', '2021-06-01', 4000, 3000);
+  var c = dupRec('commons', '3', 'Hubble views the spiral galaxy NGC 628', '2025-03-05', 3000, 3000);
+  assert.strictEqual(CORE.dedupe([a, b, c]).length, 3);
+});
+
+console.log('New sources');
+test('sky survey pictures are pinned to the object and labelled as survey images', function () {
+  var S = SRC.byId.survey, e = CAT.BY_ID.m13;
+  assert(S.applies(e));
+  var rec = S.record(e, 'dss2', { ra: 250.42, dec: 36.46, oname: 'M 13' }, e.sky.f);
+  assert.strictEqual(rec.cls, 'survey');
+  assert.strictEqual(CORE.relevance(rec, e).score, 1);
+  assert(/^https:\/\/alasky\.cds\.unistra\.fr\/hips-image-services\/hips2fits\?hips=CDS%2FP%2FDSS2%2Fcolor&/.test(rec.originalUrl));
+  assert(rec.width >= 600 && rec.width <= 2000);
+  assert.strictEqual(S.applies(CAT.BY_ID.sun), false);
+  assert.strictEqual(S.applies(CORE.freeTextObject('pictures of rockets')), false);
+});
+test('survey layers follow the field of view', function () {
+  var S = SRC.byId.survey;
+  assert.deepStrictEqual(S.keys({ f: 0.3 }, 20), ['dss2', 'ps1', 'twomass']);
+  assert.deepStrictEqual(S.keys({ f: 0.3 }, -60), ['dss2', 'twomass']);
+  assert.deepStrictEqual(S.keys({ f: 25, wide: true }, 0), ['mellinger']);
+});
+test('observatory feeds are read into records with large originals', function () {
+  var xml = '<rss><channel><item><title>A Webb view of NGC 628</title><link>https://esawebb.org/images/potm2501a/</link>' +
+    '<description>&lt;p&gt;&lt;img src="https://cdn.esawebb.org/archives/images/news/potm2501a.jpg"&gt;&lt;/p&gt;&lt;p&gt;The spiral galaxy NGC 628 seen by Webb.&lt;/p&gt;</description>' +
+    '<pubDate>Mon, 06 Jan 2025 10:00:00 +0100</pubDate><enclosure url="https://cdn.esawebb.org/archives/images/screen/potm2501a.jpg" type="image/jpeg" length="1"/></item>' +
+    '<item><title>Season greetings</title><link>https://esawebb.org/images/x/</link><description>x</description><pubDate>Mon, 06 Jan 2025 10:00:00 +0100</pubDate></item></channel></rss>';
+  var out = SRC.byId['esa-webb'].parse(xml);
+  assert.strictEqual(out.length, 1);
+  assert.strictEqual(out[0].originalUrl, 'https://cdn.esawebb.org/archives/images/large/potm2501a.jpg');
+  assert.strictEqual(out[0].sortDate, '2025-01-06');
+  assert(/NGC 628/.test(out[0].description));
+});
+test('EPIC and Perseverance records are pinned to Earth and Mars', function () {
+  var ep = SRC.byId.epic.normalize({ image: 'epic_1b_20261212004106', date: '2026-12-12 00:41:06', centroid_coordinates: { lat: 5.1, lon: 170.2 } });
+  assert.strictEqual(ep.originalUrl, 'https://epic.gsfc.nasa.gov/archive/natural/2026/12/12/png/epic_1b_20261212004106.png');
+  assert.strictEqual(CORE.relevance(ep, CAT.BY_ID.earth).score, 1);
+  assert.strictEqual(SRC.byId.epic.normalize({ image: 'bad', date: 'x' }), null);
+  var mr = SRC.byId['mars-raw'].normalize({ imageid: 'ZL0_1', sol: 1700, camera: { instrument: 'MCZ_LEFT' }, sample_type: 'Full', caption: 'Rocks.', credit: 'NASA/JPL-Caltech/ASU',
+    date_taken_utc: '2026-12-10T08:00:00', extended: { dimension: '(1648,1200)' }, image_files: { medium: 'https://mars.nasa.gov/a_800.jpg', large: 'https://mars.nasa.gov/a_1200.jpg', full_res: 'https://mars.nasa.gov/a.png' } });
+  assert.strictEqual(mr.cls, 'raw'); assert.strictEqual(mr.width, 1648);
+  assert.strictEqual(SRC.byId['mars-raw'].normalize({ camera: { instrument: 'MCZ_LEFT' }, sample_type: 'Thumbnail', image_files: {} }), null);
 });
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');

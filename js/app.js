@@ -216,6 +216,8 @@
         entry = r.entries[0];
       } else if (r.kind === 'choose') {
         chooser(p.q, r.entries); return;
+      } else if (r.kind === 'category') {
+        location.replace(buildQS({ browse: r.cat })); return;
       } else {
         notFound(p.q, r.entries); return;
       }
@@ -270,7 +272,9 @@
     } else {
       h += '<p class="kicker">' + (e.c ? '<a href="?browse=' + e.c + '">' + esc(catName(e.c)) + '</a>' : 'Catalogue designation') + '</p>';
       var aka = (e.a || []).filter(function (a) { return a !== e.n && a.toLowerCase().indexOf(e.n.toLowerCase()) < 0; });
-      h += '<h1 class="obj-name">' + esc(e.n) + (aka.length ? ' <span class="aka">' + aka.slice(0, 3).map(esc).join(' · ') + '</span>' : '') + '</h1>';
+      var npName = (e.np || []).filter(function (x) { return /[\u0900-\u097F]/.test(x); })[0];
+      var akaHtml = aka.slice(0, 3).map(esc).concat(npName ? ['<span lang="ne">' + esc(npName) + '</span>'] : []);
+      h += '<h1 class="obj-name">' + esc(e.n) + (akaHtml.length ? ' <span class="aka">' + akaHtml.join(' · ') + '</span>' : '') + '</h1>';
       h += '<p class="obj-d">' + esc(e.d) + (e.l ? ' <span class="look"><span>Look for</span> ' + esc(e.l) + '</span>' : '') + '</p>';
       var extra = [];
       if (e.o && e.o.length) {
@@ -310,7 +314,12 @@
     loadNext();
   }
   // The APOD service is asked only with the visitor's own key: its pictures already come through NASA Science.
-  function oneShots() { return SRC.oneShot.filter(function (x) { return x.id !== 'apod' || SRC.hasOwnApodKey(); }); }
+  function oneShots() {
+    return SRC.oneShot.filter(function (x) {
+      if (x.id === 'apod' && !SRC.hasOwnApodKey()) { return false; }
+      return !x.applies || !S.entry || x.applies(S.entry);
+    });
+  }
   function runOneShot(src) {
     var tok = S.token, entry = S.entry;
     src.search(entry).then(function (r) {
@@ -319,6 +328,12 @@
       s.ms = r.ms || 0;
       if (r.error) { s.state = 'error'; s.error = r.error; }
       else { s.state = 'done'; s.error = r.partialError || null; addRecords(r.records); }
+      // A designation the index does not hold: say what the name resolver found it to be.
+      if (r.objectType && entry.generated && !entry.freeText && !entry.typeKnown) {
+        entry.typeKnown = true;
+        entry.d = entry.n + ' is a ' + r.objectType + '. It is not in this site\'s index yet, so the pictures come from a designation search and from sky surveys at its position.';
+        renderObjHead(entry);
+      }
       renderSources();
       renderEmpty();
     }, function () {
@@ -699,7 +714,10 @@
       '<dt><a href="https://science.nasa.gov/" target="_blank" rel="noopener">NASA Science</a></dt><dd>New Webb, Hubble and other NASA releases, and Astronomy Picture of the Day.</dd>' +
       '<dt><a href="https://images.nasa.gov/" target="_blank" rel="noopener">NASA Image and Video Library</a></dt><dd>NASA\'s archive back to the 1920s.</dd>' +
       '<dt><a href="https://commons.wikimedia.org/" target="_blank" rel="noopener">Wikimedia Commons</a></dt><dd>Open-licence releases from ESA, ESA/Hubble, ESA/Webb, ESO, NOIRLab and other observatories. Personal uploads are left out.</dd>' +
-      '<dt>ESA/Hubble, ESA/Webb, ESO, NOIRLab</dt><dd>Their own sites cannot be searched from here, so each results page links to them.</dd></dl>';
+      '<dt><a href="https://esawebb.org/images/" target="_blank" rel="noopener">ESA/Webb</a>, <a href="https://www.eso.org/public/images/" target="_blank" rel="noopener">ESO</a>, <a href="https://noirlab.edu/public/images/" target="_blank" rel="noopener">NOIRLab</a></dt><dd>Their newest releases, read from their own feeds. Older ones come through Commons, and each results page links to their full search.</dd>' +
+      '<dt><a href="https://aladin.cds.unistra.fr/AladinLite/" target="_blank" rel="noopener">Sky surveys (CDS Strasbourg)</a></dt><dd>For stars, nebulae, galaxies, clusters and constellations: the object\'s patch of sky from the Digitized Sky Survey, Pan-STARRS, 2MASS (infrared) and Mellinger\'s Milky Way panorama.</dd>' +
+      '<dt><a href="https://soho.nascom.nasa.gov/data/realtime-images.html" target="_blank" rel="noopener">SOHO</a>, <a href="https://epic.gsfc.nasa.gov/" target="_blank" rel="noopener">EPIC</a>, <a href="https://science.nasa.gov/mission/mars-2020-perseverance/raw-images/" target="_blank" rel="noopener">Perseverance</a></dt><dd>Today\'s Sun, today\'s whole Earth from a million miles out, and the rover\'s newest pictures from Mars.</dd>' +
+      '<dt>ESA/Hubble</dt><dd>Its site cannot be read from here, so each results page links to its search. Its releases still come through Commons.</dd></dl>';
     showKeyState();
   }
 
@@ -781,6 +799,7 @@
       if (idx < 0) { return; }
       VIEW.open(S.view, idx, {
         objectName: S.entry && !S.entry.freeText ? S.entry.n : (S.entry ? '"' + S.entry.n + '"' : null),
+        entry: S.entry && !S.entry.freeText ? S.entry : null,
         onClose: function (i) {
           if (i >= S.limit) { S.limit = Math.ceil((i + 1) / PAGE) * PAGE; renderGrid(); }
           var el = document.querySelector('#grid .card[data-i="' + i + '"]');

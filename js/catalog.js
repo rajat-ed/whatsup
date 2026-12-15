@@ -225,6 +225,143 @@
   add('55cnce', '55 Cancri e', 'exoplanets', 'Janssen|55 Cnc e', 'Hot rocky planet, possibly covered in lava.', 'Illustrations and Webb data charts.');
   add('hd189733b', 'HD 189733 b', 'exoplanets', 'HD 189733b', 'Blue hot Jupiter where it may rain glass sideways.', 'Illustrations only.');
 
+  /* ---------- The rest of the Messier catalogue ----------
+     Every Messier object has an entry, so "M 92" or "Messier 92" opens a proper page with a description.
+     f: field of view in degrees for the sky-survey picture (see SKY below). */
+  var GC = 'A dense ball of old stars that gets more crowded toward the centre.';
+  var OC = 'A loose group of young stars, some blue-white and some orange.';
+  var SP = 'Spiral arms, dark dust lanes, and pink knots where new stars are forming.';
+  var EL = 'A smooth oval glow with no arms, often with many tiny globular clusters around it.';
+  var LEN = 'A bright central bulge and a smooth disk with little spiral pattern.';
+  function mes(num, n, c, other, d, l, opt) {
+    var named = !!n, des = 'M' + num, full = 'Messier ' + num;
+    opt = opt || {};
+    if (!opt.q) { opt.q = named ? [n, des] : [full, des]; }
+    add('m' + num, n || full, c, des + '|' + full + (other ? '|' + other : ''), d, l, opt);
+  }
+  mes(2, null, 'clusters', 'NGC 7089', 'Globular cluster in Aquarius, about 150,000 stars.', GC, { k: 'aquarius', f: 0.3 });
+  mes(3, null, 'clusters', 'NGC 5272', 'Globular cluster in Canes Venatici with many variable stars.', GC, { k: 'canesvenatici', f: 0.35 });
+  mes(4, null, 'clusters', 'NGC 6121', 'One of the closest globular clusters, next to Antares in Scorpius.', 'A loose globular with a bar of stars across its middle, and old white dwarfs in Hubble images.', { k: 'scorpius', f: 0.5 });
+  mes(5, null, 'clusters', 'NGC 5904', 'Large, bright globular cluster in Serpens.', GC, { k: 'serpens', f: 0.4 });
+  mes(6, 'Butterfly Cluster', 'clusters', 'NGC 6405', 'Open cluster in Scorpius whose stars outline a butterfly.', 'The butterfly outline and one bright orange star.', { k: 'scorpius', f: 0.7, x: ['Butterfly Nebula', 'NGC 6302'] });
+  mes(7, 'Ptolemy Cluster', 'clusters', 'NGC 6475|Ptolemy\'s Cluster', 'Bright open cluster near the tail of Scorpius, seen without a telescope.', OC, { k: 'scorpius', f: 1.6 });
+  mes(9, null, 'clusters', 'NGC 6333', 'Globular cluster near the centre of the Milky Way, in Ophiuchus.', GC, { k: 'ophiuchus', f: 0.25 });
+  mes(10, null, 'clusters', 'NGC 6254', 'Bright globular cluster in Ophiuchus.', GC, { k: 'ophiuchus', f: 0.35 });
+  mes(11, 'Wild Duck Cluster', 'clusters', 'NGC 6705', 'Rich open cluster in Scutum, shaped like a flying flock of ducks.', 'A V-shaped crowd of several thousand stars.', { f: 0.4 });
+  mes(12, null, 'clusters', 'NGC 6218', 'Loose globular cluster in Ophiuchus.', GC, { k: 'ophiuchus', f: 0.35 });
+  mes(14, null, 'clusters', 'NGC 6402', 'Globular cluster in Ophiuchus.', GC, { k: 'ophiuchus', f: 0.3 });
+  mes(15, null, 'clusters', 'NGC 7078', 'Dense globular cluster in Pegasus that holds a small planetary nebula.', 'The very bright core and the tiny planetary nebula Pease 1.', { k: 'pegasus', f: 0.3 });
+  mes(18, null, 'clusters', 'NGC 6613', 'Small open cluster in Sagittarius.', OC, { k: 'sagittarius', f: 0.3 });
+  mes(19, null, 'clusters', 'NGC 6273', 'Globular cluster in Ophiuchus, flattened in shape.', GC, { k: 'ophiuchus', f: 0.3 });
+  mes(21, null, 'clusters', 'NGC 6531', 'Young open cluster near the Trifid Nebula in Sagittarius.', OC, { k: 'sagittarius', f: 0.4 });
+  mes(22, null, 'clusters', 'NGC 6656|Great Sagittarius Cluster', 'One of the brightest globular clusters, in Sagittarius.', GC, { k: 'sagittarius', f: 0.5 });
+  mes(23, null, 'clusters', 'NGC 6494', 'Open cluster in Sagittarius.', OC, { k: 'sagittarius', f: 0.6 });
+  mes(24, 'Sagittarius Star Cloud', 'clusters', 'IC 4715|Small Sagittarius Star Cloud', 'A window through the dust onto a dense cloud of Milky Way stars.', 'Countless faint stars with dark dust clouds around the edges.', { k: 'sagittarius', f: 2.2 });
+  mes(25, null, 'clusters', 'IC 4725', 'Open cluster in Sagittarius, visible without a telescope.', OC, { k: 'sagittarius', f: 0.8 });
+  mes(26, null, 'clusters', 'NGC 6694', 'Small open cluster in Scutum.', OC, { f: 0.3 });
+  mes(28, null, 'clusters', 'NGC 6626', 'Globular cluster in Sagittarius.', GC, { k: 'sagittarius', f: 0.25 });
+  mes(29, null, 'clusters', 'NGC 6913', 'Small open cluster in Cygnus.', OC, { k: 'cygnus', f: 0.3 });
+  mes(30, null, 'clusters', 'NGC 7099', 'Globular cluster in Capricornus with a collapsed, very dense core.', GC, { k: 'capricornus', f: 0.3 });
+  mes(32, null, 'galaxies', 'NGC 221', 'Small elliptical galaxy that orbits the Andromeda Galaxy.', 'A compact round glow just beside the Andromeda Galaxy.', { k: 'andromeda', f: 0.3, x: ['M31', 'Andromeda Galaxy'] });
+  mes(34, null, 'clusters', 'NGC 1039', 'Open cluster in Perseus.', OC, { k: 'perseus', f: 0.8 });
+  mes(35, null, 'clusters', 'NGC 2168', 'Large open cluster in Gemini, with the smaller cluster NGC 2158 beside it.', OC, { k: 'gemini', f: 0.8 });
+  mes(36, 'Pinwheel Cluster', 'clusters', 'NGC 1960', 'Young open cluster in Auriga.', OC, { k: 'auriga', f: 0.4 });
+  mes(37, null, 'clusters', 'NGC 2099', 'Richest open cluster in Auriga.', OC, { k: 'auriga', f: 0.5 });
+  mes(38, 'Starfish Cluster', 'clusters', 'NGC 1912', 'Open cluster in Auriga.', OC, { k: 'auriga', f: 0.5 });
+  mes(39, null, 'clusters', 'NGC 7092', 'Large, loose open cluster in Cygnus.', OC, { k: 'cygnus', f: 1.0 });
+  mes(40, 'Winnecke 4', 'stars', 'WNC 4', 'Two unrelated stars that only look close together, in Ursa Major.', 'Two stars of similar brightness side by side.', { k: 'ursamajor', f: 0.15 });
+  mes(41, null, 'clusters', 'NGC 2287', 'Open cluster just south of Sirius in Canis Major.', OC, { k: 'canismajor', f: 0.8 });
+  mes(43, 'De Mairan\'s Nebula', 'nebulae', 'NGC 1982', 'Part of the Orion Nebula, cut off from it by a lane of dark dust.', 'A comma-shaped glow beside the main Orion Nebula.', { k: 'orion', f: 0.3, x: ['Orion spacecraft', 'Orion capsule', 'Artemis'] });
+  mes(46, null, 'clusters', 'NGC 2437', 'Open cluster in Puppis, with a planetary nebula (NGC 2438) in front of it.', 'A small ring of gas among hundreds of stars.', { f: 0.5 });
+  mes(47, null, 'clusters', 'NGC 2422', 'Bright open cluster in Puppis.', OC, { f: 0.6 });
+  mes(48, null, 'clusters', 'NGC 2548', 'Open cluster in Hydra.', OC, { f: 0.8 });
+  mes(49, null, 'galaxies', 'NGC 4472', 'Giant elliptical galaxy, the brightest in the Virgo Cluster.', EL, { k: 'virgo', f: 0.2 });
+  mes(50, null, 'clusters', 'NGC 2323|Heart-Shaped Cluster', 'Open cluster in Monoceros.', OC, { k: 'monoceros', f: 0.5 });
+  mes(52, null, 'clusters', 'NGC 7654', 'Rich open cluster in Cassiopeia, near the Bubble Nebula.', OC, { k: 'cassiopeia', f: 0.4 });
+  mes(53, null, 'clusters', 'NGC 5024', 'One of the farthest globular clusters from the centre of the Milky Way, in Coma Berenices.', GC, { k: 'comaberenices', f: 0.3 });
+  mes(54, null, 'clusters', 'NGC 6715', 'Globular cluster that belongs to a small galaxy, the Sagittarius Dwarf, that the Milky Way is swallowing.', GC, { k: 'sagittarius', f: 0.2 });
+  mes(55, null, 'clusters', 'NGC 6809', 'Large, loose globular cluster in Sagittarius.', GC, { k: 'sagittarius', f: 0.4 });
+  mes(56, null, 'clusters', 'NGC 6779', 'Globular cluster in Lyra.', GC, { k: 'lyra', f: 0.2 });
+  mes(58, null, 'galaxies', 'NGC 4579', 'Barred spiral galaxy in the Virgo Cluster.', SP, { k: 'virgo', f: 0.15 });
+  mes(59, null, 'galaxies', 'NGC 4621', 'Elliptical galaxy in the Virgo Cluster.', EL, { k: 'virgo', f: 0.12 });
+  mes(60, null, 'galaxies', 'NGC 4649', 'Giant elliptical galaxy in Virgo, beside the spiral NGC 4647.', EL, { k: 'virgo', f: 0.15 });
+  mes(61, null, 'galaxies', 'NGC 4303', 'Spiral galaxy in Virgo with many supernovae seen in it.', SP, { k: 'virgo', f: 0.12 });
+  mes(62, null, 'clusters', 'NGC 6266', 'Globular cluster in Ophiuchus, close to the centre of the Milky Way.', GC, { k: 'ophiuchus', f: 0.25 });
+  mes(63, 'Sunflower Galaxy', 'galaxies', 'NGC 5055', 'Spiral galaxy in Canes Venatici with short, patchy arms.', 'Many short arm pieces, like the seeds of a sunflower.', { k: 'canesvenatici', f: 0.25 });
+  mes(65, null, 'galaxies', 'NGC 3623', 'Spiral galaxy in Leo, one of the Leo Triplet.', SP, { k: 'leo', f: 0.2, see: ['leotriplet'] });
+  mes(66, null, 'galaxies', 'NGC 3627', 'Spiral galaxy in Leo with lopsided arms, one of the Leo Triplet.', SP, { k: 'leo', f: 0.2, see: ['leotriplet'] });
+  mes(67, null, 'clusters', 'NGC 2682', 'One of the oldest known open clusters, about 4 billion years old, in Cancer.', OC, { k: 'cancer', f: 0.6 });
+  mes(68, null, 'clusters', 'NGC 4590', 'Globular cluster in Hydra.', GC, { f: 0.25 });
+  mes(69, null, 'clusters', 'NGC 6637', 'Globular cluster in Sagittarius.', GC, { k: 'sagittarius', f: 0.2 });
+  mes(70, null, 'clusters', 'NGC 6681', 'Small globular cluster in Sagittarius.', GC, { k: 'sagittarius', f: 0.2 });
+  mes(71, null, 'clusters', 'NGC 6838', 'Loose globular cluster in Sagitta.', GC, { k: 'sagitta', f: 0.2 });
+  mes(72, null, 'clusters', 'NGC 6981', 'Faint, distant globular cluster in Aquarius.', GC, { k: 'aquarius', f: 0.15 });
+  mes(73, null, 'clusters', 'NGC 6994', 'Four stars in Aquarius that only look like a group. They are at different distances.', 'Four stars in a small Y shape.', { k: 'aquarius', f: 0.1 });
+  mes(74, 'Phantom Galaxy', 'galaxies', 'NGC 628', 'Face-on spiral galaxy in Pisces, imaged by Webb in 2022.', 'Graceful arms traced by dust in Webb\'s infrared view.', { k: 'pisces', f: 0.25 });
+  mes(75, null, 'clusters', 'NGC 6864', 'Very dense globular cluster in Sagittarius.', GC, { k: 'sagittarius', f: 0.15 });
+  mes(76, 'Little Dumbbell Nebula', 'nebulae', 'NGC 650|NGC 651', 'Small planetary nebula in Perseus.', 'Two bright lobes with fainter loops around them.', { k: 'perseus', f: 0.08 });
+  mes(77, 'Cetus A', 'galaxies', 'NGC 1068|Squid Galaxy', 'Spiral galaxy in Cetus with a very active core.', 'A bright core inside tight, star-forming rings.', { k: 'cetus', f: 0.15 });
+  mes(78, null, 'nebulae', 'NGC 2068', 'Bright reflection nebula in Orion, lit by young stars.', 'Blue light reflected by dust, with dark lanes across it.', { k: 'orion', f: 0.3, x: ['Orion spacecraft', 'Orion capsule', 'Artemis'] });
+  mes(79, null, 'clusters', 'NGC 1904', 'Globular cluster in Lepus, possibly from another galaxy.', GC, { f: 0.2 });
+  mes(84, null, 'galaxies', 'NGC 4374', 'Elliptical galaxy in the Virgo Cluster with radio jets.', EL, { k: 'virgo', f: 0.15 });
+  mes(85, null, 'galaxies', 'NGC 4382', 'Lens-shaped galaxy in Coma Berenices.', LEN, { k: 'comaberenices', f: 0.15 });
+  mes(86, null, 'galaxies', 'NGC 4406', 'Elliptical galaxy in the Virgo Cluster.', EL, { k: 'virgo', f: 0.2 });
+  mes(88, null, 'galaxies', 'NGC 4501', 'Spiral galaxy in Coma Berenices with tidy, many-armed spirals.', SP, { k: 'comaberenices', f: 0.15 });
+  mes(89, null, 'galaxies', 'NGC 4552', 'Nearly round elliptical galaxy in Virgo.', EL, { k: 'virgo', f: 0.1 });
+  mes(90, null, 'galaxies', 'NGC 4569', 'Spiral galaxy in Virgo that is losing its gas.', SP, { k: 'virgo', f: 0.2 });
+  mes(91, null, 'galaxies', 'NGC 4548', 'Barred spiral galaxy in Coma Berenices.', SP, { k: 'comaberenices', f: 0.12 });
+  mes(92, null, 'clusters', 'NGC 6341', 'Bright globular cluster in Hercules.', GC, { k: 'hercules', f: 0.25 });
+  mes(93, null, 'clusters', 'NGC 2447', 'Open cluster in Puppis.', OC, { f: 0.4 });
+  mes(94, 'Cat\'s Eye Galaxy', 'galaxies', 'NGC 4736|Croc\'s Eye Galaxy', 'Spiral galaxy in Canes Venatici with a bright inner ring.', 'A bright inner ring of new stars and a faint outer ring.', { k: 'canesvenatici', f: 0.2, x: ['Cat\'s Eye Nebula', 'NGC 6543'] });
+  mes(95, null, 'galaxies', 'NGC 3351', 'Barred spiral galaxy in Leo with a ring of star birth around its core.', SP, { k: 'leo', f: 0.12 });
+  mes(96, null, 'galaxies', 'NGC 3368', 'Spiral galaxy in Leo.', SP, { k: 'leo', f: 0.15 });
+  mes(97, 'Owl Nebula', 'nebulae', 'NGC 3587', 'Planetary nebula in Ursa Major with two dark patches like owl eyes.', 'Two dark "eyes" in a round, pale disk.', { k: 'ursamajor', f: 0.08, x: ['Owl Cluster'] });
+  mes(98, null, 'galaxies', 'NGC 4192', 'Spiral galaxy in Coma Berenices seen almost edge-on.', SP, { k: 'comaberenices', f: 0.2 });
+  mes(99, 'Coma Pinwheel', 'galaxies', 'NGC 4254|Virgo Cluster Pinwheel', 'Face-on spiral galaxy in Coma Berenices with one longer arm.', SP, { k: 'comaberenices', f: 0.12 });
+  mes(100, null, 'galaxies', 'NGC 4321', 'Grand spiral galaxy in Coma Berenices.', SP, { k: 'comaberenices', f: 0.15 });
+  mes(102, 'Spindle Galaxy', 'galaxies', 'NGC 5866', 'Lens-shaped galaxy in Draco seen edge-on. Messier\'s own listing is unclear, and this is the usual match.', 'A thin, dark dust lane along the edge of a bright disk.', { k: 'draco', f: 0.1 });
+  mes(103, null, 'clusters', 'NGC 581', 'Small open cluster in Cassiopeia.', OC, { k: 'cassiopeia', f: 0.2 });
+  mes(105, null, 'galaxies', 'NGC 3379', 'Elliptical galaxy in Leo.', EL, { k: 'leo', f: 0.1 });
+  mes(106, null, 'galaxies', 'NGC 4258', 'Spiral galaxy in Canes Venatici with two extra arms of hot gas.', 'Two extra glowing arms seen in X-ray and radio light.', { k: 'canesvenatici', f: 0.3 });
+  mes(107, null, 'clusters', 'NGC 6171', 'Globular cluster in Ophiuchus.', GC, { k: 'ophiuchus', f: 0.2 });
+  mes(108, 'Surfboard Galaxy', 'galaxies', 'NGC 3556', 'Spiral galaxy in Ursa Major seen nearly edge-on, near the Owl Nebula.', 'A mottled disk with no clear bulge.', { k: 'ursamajor', f: 0.15 });
+  mes(109, null, 'galaxies', 'NGC 3992', 'Barred spiral galaxy in Ursa Major, near the Big Dipper star Phecda.', SP, { k: 'ursamajor', f: 0.15 });
+  mes(110, null, 'galaxies', 'NGC 205', 'Small elliptical galaxy that orbits the Andromeda Galaxy.', 'A faint oval with a few dark dust patches.', { k: 'andromeda', f: 0.35, x: ['M31', 'Andromeda Galaxy'] });
+
+  /* ---------- More well-known deep-sky objects ---------- */
+  add('doublecluster', 'Double Cluster', 'clusters', 'NGC 869|NGC 884|h and Chi Persei|h and χ Persei', 'Two open clusters side by side in Perseus.', 'Two crowds of stars with a few orange giants among the blue.', { k: 'perseus', f: 1.4 });
+  add('hyades', 'Hyades', 'clusters', 'Melotte 25|Caldwell 41', 'Nearest open cluster to the Sun, the V-shaped face of Taurus.', 'A V of stars around (but not including) Aldebaran.', { k: 'taurus', f: 6, q: ['Hyades', 'Hyades cluster'] });
+  add('ngc253', 'Sculptor Galaxy', 'galaxies', 'NGC 253|Silver Coin Galaxy', 'Bright, dusty spiral galaxy forming stars fast.', 'Clumpy dust and a burst of star birth at the centre.', { f: 0.5 });
+  add('ngc891', 'NGC 891', 'galaxies', '', 'Spiral galaxy seen exactly edge-on, much like the Milky Way would look from outside.', 'A thin dark dust lane along the middle.', { k: 'andromeda', f: 0.2 });
+  add('ngc7331', 'NGC 7331', 'galaxies', '', 'Large spiral galaxy in Pegasus, sometimes called a twin of the Milky Way.', 'A bright bulge and tightly wound arms tilted toward us.', { k: 'pegasus', f: 0.2 });
+  add('leotriplet', 'Leo Triplet', 'galaxies', 'Arp 317|Hamburger Galaxy|NGC 3628', 'Three spiral galaxies close together in Leo: M65, M66 and NGC 3628.', 'The edge-on NGC 3628 with its dark dust lane beside two tilted spirals.', { k: 'leo', f: 1.0, see: ['m65', 'm66'] });
+  add('heart', 'Heart Nebula', 'nebulae', 'IC 1805|Running Dog Nebula', 'Large star-forming nebula in Cassiopeia.', 'Glowing hydrogen around a young cluster at its centre.', { k: 'cassiopeia', f: 2.4 });
+  add('soul', 'Soul Nebula', 'nebulae', 'IC 1848|Embryo Nebula', 'Star-forming nebula next to the Heart Nebula.', 'Pillars of gas at the edges of cavities cleared by young stars.', { k: 'cassiopeia', f: 1.8 });
+  add('flame', 'Flame Nebula', 'nebulae', 'NGC 2024', 'Star-forming nebula beside Orion\'s belt star Alnitak.', 'Dark dust branches across a glowing cloud.', { k: 'orion', f: 0.6, x: ['Orion spacecraft', 'Orion capsule', 'Artemis'] });
+  add('cone', 'Cone Nebula', 'nebulae', 'NGC 2264|Christmas Tree Cluster', 'Dark pillar of gas and dust in Monoceros, with a young star cluster.', 'The cone-shaped dark pillar and the bright star cluster above it.', { k: 'monoceros', f: 1.2 });
+  add('elephant', 'Elephant\'s Trunk Nebula', 'nebulae', 'IC 1396A|IC 1396', 'Long dark trunk of gas inside a large nebula in Cepheus.', 'A dark, curling column with a bright rim.', { f: 0.7 });
+  add('pelican', 'Pelican Nebula', 'nebulae', 'IC 5070', 'Nebula beside the North America Nebula in Cygnus.', 'A sharp ridge of gas and dust shaped like a pelican\'s head.', { k: 'cygnus', f: 1.0 });
+  add('witchhead', 'Witch Head Nebula', 'nebulae', 'IC 2118', 'Faint reflection nebula lit by the star Rigel.', 'Blue dust shaped like a profile of a face.', { k: 'orion', f: 3 });
+  add('barnardloop', 'Barnard\'s Loop', 'nebulae', 'Sh2-276|Sh 2-276', 'Huge arc of glowing gas around Orion\'s belt and sword.', 'A faint red arc on wide-field photos of Orion.', { k: 'orion', f: 18 });
+  add('coalsack', 'Coalsack Nebula', 'nebulae', 'Caldwell 99', 'Dark cloud of dust next to the Southern Cross, visible without a telescope.', 'A starless dark patch in the Milky Way.', { k: 'crux', f: 7 });
+  add('iris', 'Iris Nebula', 'nebulae', 'NGC 7023|Caldwell 4', 'Reflection nebula in Cepheus.', 'Blue dust around a bright young star, with dark filaments.', { f: 0.5 });
+  add('crescent', 'Crescent Nebula', 'nebulae', 'NGC 6888', 'Shell of gas blown by a Wolf-Rayet star in Cygnus.', 'A bright arc on one side of a bubble of gas.', { k: 'cygnus', f: 0.4 });
+  add('eskimo', 'Eskimo Nebula', 'nebulae', 'NGC 2392|Clownface Nebula', 'Planetary nebula in Gemini.', 'An inner bubble inside a ring of comet-shaped streaks.', { k: 'gemini', f: 0.05 });
+  add('sn1987a', 'Supernova 1987A', 'nebulae', 'SN 1987A|SN1987A', 'The nearest supernova seen since 1604, in the Large Magellanic Cloud.', 'A ring of glowing gas around the site of the explosion.', { q: ['SN 1987A', 'Supernova 1987A'], f: 0.1 });
+
+  /* ---------- More bright stars ---------- */
+  add('arcturus', 'Arcturus', 'stars', 'Alpha Bootis', 'Orange giant, the brightest star in the northern sky.', 'Its orange colour next to blue-white stars.', { np: 'स्वाति|Swati|Swaati' });
+  add('spica', 'Spica', 'stars', 'Alpha Virginis', 'Brightest star in Virgo, a pair of hot blue stars.', 'A blue-white point; the Moon sometimes passes in front of it.', { k: 'virgo', np: 'चित्रा|Chitra' });
+  add('regulus', 'Regulus', 'stars', 'Alpha Leonis', 'Brightest star in Leo, spinning so fast it bulges at the equator.', 'The bottom of the "sickle" in Leo.', { k: 'leo', np: 'मघा|Magha' });
+  add('altair', 'Altair', 'stars', 'Alpha Aquilae', 'Bright, fast-spinning star in Aquila, one corner of the Summer Triangle.', 'Interferometer images that show its squashed shape.', { k: 'aquila', np: 'श्रवण|Shravan|Shravana' });
+  add('deneb', 'Deneb', 'stars', 'Alpha Cygni', 'Very luminous supergiant at the tail of Cygnus.', 'One corner of the Summer Triangle, inside the Milky Way.', { k: 'cygnus' });
+  add('canopus', 'Canopus', 'stars', 'Alpha Carinae', 'Second-brightest star in the night sky, low in the south from Nepal.', 'A bright white star near the southern horizon in winter.', { k: 'carina', np: 'अगस्त्य|Agastya', x: ['Canopus Hill', 'Canopus Planitia'] });
+  add('capella', 'Capella', 'stars', 'Alpha Aurigae', 'Bright yellow star in Auriga, really two pairs of stars.', 'A yellow point high overhead on winter evenings.', { k: 'auriga', np: 'ब्रह्महृदय|Brahmahridaya' });
+  add('procyon', 'Procyon', 'stars', 'Alpha Canis Minoris', 'Bright star near Orion with a white-dwarf companion.', 'One corner of the Winter Triangle.', {});
+  add('pollux', 'Pollux', 'stars', 'Beta Geminorum', 'Orange giant in Gemini with a known planet.', 'The brighter of the Gemini twins.', { k: 'gemini', np: 'पुनर्वसु|Punarvasu' });
+  add('castor', 'Castor', 'stars', 'Alpha Geminorum', 'Six stars that look like one, in Gemini.', 'The white twin beside orange Pollux.', { k: 'gemini' });
+  add('algol', 'Algol', 'stars', 'Beta Persei|Demon Star', 'Star in Perseus that dims every 2.9 days when its partner passes in front.', 'Light curves that show the regular dips.', { k: 'perseus' });
+
   /* ---------- Constellations ---------- */
   // pat: the star pattern people know it by (searched as well). x: other things that share the name.
   function con(id, n, a, d, objs, l, more) {
@@ -254,12 +391,107 @@
   con('virgo', 'Virgo', 'The Maiden|Kanya', 'Large constellation with the Virgo Cluster of galaxies.', ['m87', 'm87bh', 'm104'], 'The bright star Spica.', { x: ['Virgo interferometer', 'Virgo detector', 'LIGO', 'Virgo collaboration', 'gravitational-wave detector', 'gravitational wave detector'] });
   con('serpens', 'Serpens', 'The Serpent', 'The Serpent, split in two by Ophiuchus.', ['m16', 'pillars'], 'The Eagle Nebula in the serpent\'s tail.');
   con('sagitta', 'Sagitta', 'The Arrow', 'Small arrow-shaped constellation.', ['wr124'], 'Four faint stars forming an arrow.');
+  con('aries', 'Aries', 'The Ram|Mesh', 'The Ram, a small zodiac constellation between Pisces and Taurus.', [], 'A short bent line of three stars led by Hamal.', { x: ['Ares', 'Aries spacecraft', 'Aries lander', 'Aries rocket'] });
+  con('cancer', 'Cancer', 'The Crab|Karkat', 'Faint zodiac constellation that holds the Beehive Cluster.', ['m44', 'm67'], 'The Beehive Cluster, a fuzzy patch between Gemini and Leo.', { x: ['cancer research', 'cancer cells', 'cancer cell', 'tumor', 'tumour', 'chemotherapy', 'cancer treatment', 'breast cancer', 'cancer drug', 'oncology', 'patients', 'Tropic of Cancer', 'microgravity'] });
+  con('libra', 'Libra', 'The Scales|Tula', 'Zodiac constellation between Virgo and Scorpius.', [], 'A faint quadrilateral of stars west of Scorpius.', { x: ['Libra cryptocurrency'] });
+  con('capricornus', 'Capricornus', 'Capricorn|The Sea Goat|Makar', 'Zodiac constellation shaped like a wide triangle.', ['m30'], 'A large, faint triangle of stars.', { x: ['Tropic of Capricorn'] });
+  con('aquarius', 'Aquarius', 'The Water Bearer|Kumbha', 'Zodiac constellation with the Helix Nebula.', ['helix', 'm2', 'm72', 'm73'], 'A small Y-shaped group of four stars called the Water Jar.', { x: ['Aquarius satellite', 'Aquarius/SAC-D', 'SAC-D', 'Aquarius Reef Base', 'Aquarius reef', 'NEEMO', 'Aquarius instrument', 'salinity', 'aquanauts', 'Aquarius habitat', 'Aquarius Lunar Module', 'Apollo 13'] });
+  con('pisces', 'Pisces', 'The Fishes|Meen', 'Large, faint zodiac constellation with the Phantom Galaxy.', ['m74'], 'The Circlet, a small ring of stars below Pegasus.');
+  con('ophiuchus', 'Ophiuchus', 'The Serpent Bearer', 'Large constellation full of globular clusters, between Scorpius and Hercules.', ['m10', 'm12', 'm14', 'm19', 'm62', 'm9', 'm107', 'rhooph'], 'A big house-shaped group of stars above Scorpius.');
+  con('canesvenatici', 'Canes Venatici', 'The Hunting Dogs', 'Small constellation under the Big Dipper\'s handle, rich in galaxies.', ['m51', 'm63', 'm94', 'm106', 'm3'], 'Two stars, the brighter one called Cor Caroli.');
+  con('comaberenices', 'Coma Berenices', 'Berenice\'s Hair', 'Faint constellation full of galaxies near the Virgo Cluster.', ['m64', 'm53', 'm85', 'm88', 'm91', 'm98', 'm99', 'm100'], 'A loose sprinkle of faint stars, the Coma Star Cluster.', { x: ['Coma Cluster'] });
+  con('auriga', 'Auriga', 'The Charioteer', 'Pentagon-shaped winter constellation with three open clusters.', ['capella', 'm36', 'm37', 'm38'], 'Bright yellow Capella and the pentagon of stars.');
+  con('monoceros', 'Monoceros', 'The Unicorn', 'Faint constellation inside the Winter Triangle with bright nebulae.', ['rosette', 'cone', 'm50'], 'The Rosette Nebula and the Christmas Tree Cluster in photos.');
+  con('draco', 'Draco', 'The Dragon', 'Long constellation winding between the Big and Little Dippers.', ['catseye', 'm102'], 'The four-star head near Vega.', { x: ['Draco dwarf', 'Draco galaxy', 'Dragon spacecraft', 'SpaceX Dragon'] });
+  con('cetus', 'Cetus', 'The Sea Monster|The Whale', 'Large constellation with the variable star Mira.', ['mira', 'm77'], 'Mira, which grows bright and fades over about 11 months.');
+  con('triangulum', 'Triangulum', 'The Triangle', 'Small triangle of stars that holds the Triangulum Galaxy.', ['m33'], 'Three stars in a thin triangle.', { x: ['Triangulum Galaxy', 'Triangulum Australe'] });
+
+  /* ---------- Nepali names ----------
+     For looking an object up only (typed in Devanagari or in Roman letters).
+     They are never matched against image titles. */
+  var NEPALI = {
+    sun: 'सूर्य|सुर्य|Surya', moon: 'चन्द्रमा|चन्द्र|जून|Chandrama',
+    mercury: 'बुध|Budha|Budh', venus: 'शुक्र|Shukra|Sukra|बिहानी तारा|Bihani tara|साँझको तारा|Sanjhko tara',
+    earth: 'पृथ्वी|Prithvi|Prithivi|धर्ती|Dharti', mars: 'मंगल|मङ्गल|Mangal|Mangala',
+    jupiter: 'बृहस्पति|Brihaspati|Brahaspati|गुरु ग्रह|Guru graha', saturn: 'शनि|Shani|Sani', uranus: 'अरुण|युरेनस|Arun graha',
+    neptune: 'वरुण|नेप्च्युन|Varun|Varuna', pluto: 'यम|प्लुटो|Yama',
+    milkyway: 'आकाशगंगा|आकाश गंगा|Akash Ganga|Aakash Ganga|Akashganga|Aakashganga',
+    m31: 'एन्ड्रोमेडा आकाशगंगा|Andromeda akashganga', m45: 'कृत्तिका|Kritika|Kirtika',
+    polaris: 'ध्रुवतारा|ध्रुव तारा|Dhruva tara|Dhruv tara|Dhruvatara|Dhruba tara|ध्रुव', sirius: 'लुब्धक|व्याध|Lubdhak|Lubdhaka|Vyadh',
+    betelgeuse: 'आर्द्रा|Ardra|Aardra', aldebaran: 'रोहिणी|Rohini', antares: 'ज्येष्ठा|Jyeshtha|Jestha', vega: 'अभिजित्|अभिजित|Abhijit',
+    c_ursamajor: 'सप्तर्षि|सप्तऋषि|Saptarishi|Saptarshi|Saptarsi',
+    c_orion: 'मृग|मृगशिरा|Mriga|Mrigashira', c_scorpius: 'वृश्चिक|Vrishchik|Brischik', c_sagittarius: 'धनु|Dhanu',
+    c_taurus: 'वृष|Vrisha|Brisha', c_gemini: 'मिथुन|Mithun', c_leo: 'सिंह|Simha|Singha', c_virgo: 'कन्या|Kanya',
+    c_aries: 'मेष|Mesh|Mesha', c_cancer: 'कर्कट|Karkat', c_libra: 'तुला|Tula', c_capricornus: 'मकर|Makar',
+    c_aquarius: 'कुम्भ|Kumbha', c_pisces: 'मीन|Meen|Min'
+  };
+  // Generic words that mean a kind of object: they open that category.
+  var NEPALI_KIND = { comets: 'पुच्छ्रे तारा|धूमकेतु|Puchchhre tara|Puchhre tara|Dhumketu', planets: 'ग्रह|Graha', moons: 'उपग्रह|Upagraha', stars: 'तारा|Tara', galaxies: 'आकाशगंगाहरू|Akashgangaharu', constellations: 'तारामण्डल|Taramandal|Nakshatra', small: 'क्षुद्रग्रह|Kshudragraha' };
+
+  /* ---------- Sky-survey pictures ----------
+     For objects outside the solar system the site also shows the patch of sky from all-sky surveys
+     (see the SURVEY source). The position comes from the CDS name resolver; f is the field of view
+     in degrees. Constellations get a wide view centred on [RA, Dec] (degrees) from Mellinger's
+     photographic Milky Way panorama. */
+  var SKY_F = { galaxies: 0.3, nebulae: 0.5, clusters: 0.4, stars: 0.25, blackholes: 0.3 };
+  var SKY = {
+    m31: { f: 3.2 }, m33: { f: 1.0 }, lmc: { f: 9 }, smc: { f: 4.5 }, m51: { f: 0.3 }, m104: { f: 0.2 }, m101: { f: 0.5 }, m82: { f: 0.3 }, m81: { f: 0.5 },
+    m83: { f: 0.3 }, m87: { f: 0.2 }, cena: { f: 0.6 }, cartwheel: { f: 0.05 }, stephans: { f: 0.08 }, antennae: { f: 0.15 }, ngc1300: { f: 0.12 },
+    ngc1365: { f: 0.2 }, m64: { f: 0.2 }, hoag: { f: 0.03 }, tadpole: { f: 0.08 }, bullet: { f: 0.08 }, abell2744: { f: 0.08 },
+    smacs0723: { t: 'SMACS J0723.3-7327', f: 0.06 }, hudf: { ra: 53.1625, dec: -27.7914, f: 0.06 }, earendel: false,
+    milkyway: { ra: 266.4, dec: -29.0, f: 60, wide: true },
+    m42: { f: 1.2 }, m16: { f: 0.6 }, pillars: { ra: 274.712, dec: -13.84, f: 0.08 }, carina: { f: 2.0 }, cosmiccliffs: { f: 0.25 }, m1: { f: 0.15 },
+    m57: { f: 0.08 }, helix: { f: 0.6 }, catseye: { f: 0.06 }, horsehead: { t: 'Barnard 33', f: 0.5 }, m8: { f: 1.0 }, m20: { f: 0.5 },
+    southernring: { f: 0.08 }, tarantula: { f: 0.6 }, butterfly: { f: 0.08 }, veil: { f: 3.5 }, rosette: { f: 1.4 }, m17: { f: 0.6 },
+    m27: { f: 0.25 }, casa: { f: 0.15 }, rhooph: { f: 4 }, bubble: { f: 0.3 }, northamerica: { f: 2.8 },
+    m45: { f: 2.2 }, omegacen: { f: 0.8 }, '47tuc': { f: 0.6 }, m13: { f: 0.35 }, m44: { f: 1.6 }, westerlund1: { f: 0.1 }, westerlund2: { f: 0.15 },
+    r136: { f: 0.05 }, jewelbox: { f: 0.3 }, m80: { f: 0.2 },
+    sun: false, sgra: { f: 0.5 }, m87bh: { t: 'M87', f: 0.15 }, cygx1: { f: 0.3 },
+    sirius: { f: 0.5 }, betelgeuse: { f: 0.5 }, rigel: { f: 0.5 }, polaris: { f: 0.3 }, etacar: { f: 0.3 }, wr124: { f: 0.05 }, mira: { f: 0.2 }
+  };
+  var CON_SKY = {
+    orion: [84, 2, 32], ursamajor: [178, 55, 38], ursaminor: [230, 78, 30], cassiopeia: [15, 60, 25], cygnus: [308, 41, 35], lyra: [283, 36, 15],
+    scorpius: [253, -30, 35], sagittarius: [282, -28, 32], taurus: [66, 19, 32], gemini: [107, 23, 26], leo: [162, 16, 34], canismajor: [104, -23, 26],
+    crux: [187, -60, 12], centaurus: [202, -48, 42], andromeda: [14, 37, 32], perseus: [52, 44, 30], pegasus: [343, 21, 34], carina: [138, -62, 36],
+    aquila: [296, 5, 26], hercules: [256, 29, 36], virgo: [196, 0, 38], serpens: [262, 2, 45], sagitta: [297, 18.7, 10],
+    aries: [38, 22, 20], cancer: [130, 20, 20], libra: [228, -14, 24], capricornus: [314, -18, 26], aquarius: [337, -9, 34], pisces: [12, 12, 40],
+    ophiuchus: [258, -6, 36], canesvenatici: [195, 41, 20], comaberenices: [190, 22, 18], auriga: [86, 42, 26], monoceros: [105, 0, 26],
+    draco: [255, 66, 44], cetus: [25, -6, 42], triangulum: [30, 32, 10]
+  };
+  var DESIGNATION_RE = /^(?:M\d{1,3}|NGC \d+|IC \d+|Barnard \d+|Sh2-\d+|Caldwell \d+)$/;
 
   var BY_ID = {};
   for (var i = 0; i < E.length; i++) { BY_ID[E[i].id] = E[i]; }
 
+  E.forEach(function (e) {
+    var np = [].concat(typeof e.np === 'string' ? e.np.split('|') : (e.np || []), NEPALI[e.id] ? NEPALI[e.id].split('|') : []);
+    e.np = np.filter(function (x, k) { return x && np.indexOf(x) === k; });
+    // Where the survey picture is taken from.
+    if (e.con) {
+      var cs = CON_SKY[e.id.slice(2)];
+      if (cs) { e.sky = { ra: cs[0], dec: cs[1], f: cs[2], wide: true }; }
+      return;
+    }
+    var own = SKY[e.id];
+    if (own === false || !SKY_F[e.c]) { return; }
+    var sk = { f: (own && own.f) || e.f || SKY_F[e.c] };
+    if (own && own.ra != null) { sk.ra = own.ra; sk.dec = own.dec; }
+    else {
+      var names = [e.n].concat(e.a);
+      sk.t = (own && own.t) || names.filter(function (x) { return DESIGNATION_RE.test(x); })[0] || e.n;
+    }
+    if (own && own.wide) { sk.wide = true; }
+    e.sky = sk;
+  });
+  var KIND = {};
+  Object.keys(NEPALI_KIND).forEach(function (c) { NEPALI_KIND[c].split('|').forEach(function (w) { KIND[w.toLowerCase()] = c; }); });
+  var ENGLISH_KIND = { planets: 'planets|planet', dwarf: 'dwarf planets|dwarf planet', moons: 'moons', stars: 'stars|star', small: 'asteroids|asteroid|minor planets',
+    comets: 'comets|comet', galaxies: 'galaxies|galaxy', nebulae: 'nebulae|nebulas|nebula', clusters: 'star clusters|star cluster|clusters',
+    blackholes: 'black holes|black hole', exoplanets: 'exoplanets|exoplanet', constellations: 'constellations|constellation' };
+  Object.keys(ENGLISH_KIND).forEach(function (c) { ENGLISH_KIND[c].split('|').forEach(function (w) { if (!KIND[w]) { KIND[w] = c; } }); });
+
   // Recommended starting points on the home page.
   var START_HERE = ['jupiter', 'saturn', 'pillars', 'm31', 'm42', 'carina', 'm87bh', 'pluto', 'europa', 'm45', 'bennu', 'm1'];
 
-  root.AK_CATALOG = { CATEGORIES: CATEGORIES, ENTRIES: E, BY_ID: BY_ID, START_HERE: START_HERE };
+  root.AK_CATALOG = { CATEGORIES: CATEGORIES, ENTRIES: E, BY_ID: BY_ID, START_HERE: START_HERE, KIND_WORDS: KIND };
 })(typeof window !== 'undefined' ? window : globalThis);

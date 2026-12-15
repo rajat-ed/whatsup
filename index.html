@@ -8,10 +8,10 @@
 <meta name="theme-color" content="#0b0d11">
 <meta name="color-scheme" content="dark">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; connect-src 'self' https://images-api.nasa.gov https://api.nasa.gov https://images-assets.nasa.gov https://apod.nasa.gov https://science.nasa.gov https://assets.science.nasa.gov https://commons.wikimedia.org https://upload.wikimedia.org; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; connect-src 'self' https://images-api.nasa.gov https://api.nasa.gov https://images-assets.nasa.gov https://apod.nasa.gov https://science.nasa.gov https://assets.science.nasa.gov https://commons.wikimedia.org https://upload.wikimedia.org https://cds.unistra.fr https://alasky.cds.unistra.fr https://soho.nascom.nasa.gov https://epic.gsfc.nasa.gov https://mars.nasa.gov https://esawebb.org https://cdn.esawebb.org https://www.eso.org https://cdn.eso.org https://noirlab.edu https://storage.noirlab.edu; object-src 'none'; base-uri 'self'; form-action 'self'">
 <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
-<link rel="stylesheet" href="css/style.css?v=31">
+<link rel="stylesheet" href="css/style.css?v=32">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -145,6 +145,7 @@
         <li><strong>Labels.</strong> Artist illustrations, simulations, diagrams and event photos are marked on the card. Illustrations and event photos are hidden until you choose to show them.</li>
         <li><strong>Dates.</strong> Each source dates images its own way (release day, date created, day featured on APOD). The viewer shows which one it is. No source gives the day the photo was taken.</li>
         <li><strong>Credit.</strong> The credit line under each card is copied from the source. Keep it when you use an image.</li>
+        <li><strong>In class.</strong> Open a picture and press <strong>Present</strong> (or P) for a full-screen view with only the credit showing. <strong>Copy credit</strong> in Details gives a line to paste under the picture.</li>
       </ul>
 
       <h2 id="sources">Sources</h2>
@@ -180,6 +181,7 @@
   <div class="v-bar v-top">
     <p class="v-title" id="vTitle"></p>
     <div class="v-actions">
+      <button type="button" class="vbtn" id="vPresent" aria-pressed="false" title="Full screen for a class (P)">Present</button>
       <button type="button" class="vbtn" id="vInfoBtn" aria-pressed="false">Details</button>
       <button type="button" class="vbtn" id="vClose" aria-label="Close viewer">Close</button>
     </div>
@@ -196,6 +198,7 @@
     <button type="button" class="vbtn" id="vNext" aria-label="Next image">›</button>
   </div>
   <p class="v-res" id="vRes"></p>
+  <p class="v-cap" id="vCap" hidden></p>
   <aside class="v-info" id="vInfo" hidden></aside>
 </div>
 
@@ -203,11 +206,11 @@
 
 <noscript><p class="noscript">This site needs JavaScript to search the image archives.</p></noscript>
 
-<script src="js/config.js?v=31"></script>
-<script src="js/catalog.js?v=31"></script>
-<script src="js/core.js?v=31"></script>
-<script src="js/sources.js?v=31"></script>
-<script src="js/viewer.js?v=31"></script>
-<script src="js/app.js?v=31"></script>
+<script src="js/config.js?v=32"></script>
+<script src="js/catalog.js?v=32"></script>
+<script src="js/core.js?v=32"></script>
+<script src="js/sources.js?v=32"></script>
+<script src="js/viewer.js?v=32"></script>
+<script src="js/app.js?v=32"></script>
 </body>
 </html>
