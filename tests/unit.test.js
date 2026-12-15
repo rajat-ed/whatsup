@@ -587,6 +587,13 @@ test('planets: labelled images, trip charts and comparisons rank below pictures 
   assert.strictEqual(CORE.classify({ title: '2024 Total Solar Eclipse', description: 'The Moon passes in front of the Sun during a total solar eclipse.', photographer: 'NASA/Bill Ingalls' }).cls !== 'event', true);
   var tiered = CORE.sortRecords([{ title: 'new diagram', sortDate: '2026-02-01', relevance: 1, cls: 'diagram' }, { title: 'old photo', sortDate: '2019-01-01', relevance: 1, cls: 'unstated' }], 'latest', 2026);
   assert.strictEqual(tiered[0].title, 'old photo');
+  assert.strictEqual(CORE.classify({ sourceId: 'nasa-ivl', title: 'NASA and Italian Space Agency ASI Sign Moon Base Agreement', description: 'Officials speak at the embassy.', photographer: 'NASA/Aubrey Gemignani', center: 'HQ' }).cls, 'event');
+  assert.strictEqual(CORE.classify({ sourceId: 'nasa-ivl', title: 'NASA Rolls Out Artemis III Moon Rocket Core Stage', description: 'The core stage moves out of the factory.', center: 'MAF' }).cls, 'event');
+  assert.strictEqual(CORE.classify({ sourceId: 'nasa-ivl', title: 'Moon Venus Conjunction', description: 'The Moon and Venus are seen together.', photographer: 'NASA/Bill Ingalls', center: 'HQ' }).cls !== 'event', true);
+  assert.strictEqual(CORE.classify({ sourceId: 'nasa-ivl', title: 'The waning gibbous Moon appears above Earth’s blue atmosphere', description: 'The waning gibbous Moon appears above Earth’s blue atmosphere in this photograph from the International Space Station.', center: 'JSC' }).cls !== 'event', true);
+  assert.strictEqual(CORE.classify({ sourceId: 'nasa-ivl', title: 'Sahara Desert', description: 'The Sahara Desert is pictured from the International Space Station as it orbited above Africa.', center: 'JSC' }).cls !== 'event', true);
+  assert.strictEqual(CORE.classify({ title: 'December 2026 Moon Phases', description: '' }).cls, 'diagram');
+  assert.strictEqual(CORE.classify({ title: 'Signs of Ancient Water on Mars', description: '' }).cls !== 'event', true);
   assert.strictEqual(rr('VERITAS Mission Uses Iceland as Venus Stand-in', '', 'venus').score, 0.6);
   var sorted = CORE.sortRecords([{ title: 'old photo', sortDate: '2020-01-01', relevance: 1 }, { title: 'new diagram', sortDate: '2026-01-01', relevance: 0.6 }], 'latest', 2026);
   assert.strictEqual(sorted[0].title, 'old photo');

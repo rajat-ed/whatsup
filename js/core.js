@@ -474,6 +474,7 @@
   var CLASS_RULES = [
     { id: 'illustration', re: /\bartist['’]?s? (?:concept|conception|impression|rendering|illustration|depiction)|\billustration\b|\billustrated\b|\bconcept art\b|\bcartoons?\b|\bfictional\b|\bartwork\b|\brendering\b|\banimation still\b|\bartist concept\b|\(artist|\b\d[\d,]* Earths (?:fill|fit|inside)\b/i },
     { id: 'simulation', re: /\bsimulat(?:ion|ed)\b|\banimation\b|\bcomputer[- ]generated\b|\bcomputer model\b|\bvisualization\b|\bvisualisation\b|\bmodel(?:ed|led)? (?:of|showing)\b/i },
+    { id: 'diagram', re: /\bMoon Phases\b|\bphases of the Moon (?:for|in)\b/i },
     { id: 'diagram', re: /\b(?:this|the) (?:graphic|chart|diagram|infographic|plot|graph|map) (?:shows|illustrates|depicts|compares)|\bdiagram\b|\binfographic\b|\bspectrum\b|\btransmission spectrum\b|\b(?:light-(?:second|minute|hour|year)|astronomical unit) definition\b|\bline tracing\b|\bpath of the\b|\b(?:view|map) of the (?:inner |outer |whole )?solar system\b|\bsolar system (?:with a glowing sun|showing)\b|\bto scale\b|\bsize comparison\b|\b(?:size )?compared (?:to|with) (?:Earth|Japan|Korea|the United States|[A-Z][a-z]+ and [A-Z][a-z]+)\b|\borbit(?:al)? (?:diagram|path|plot)\b|\b\d{4} [A-Z]{2}\d* orbit\b|^[^.]{0,40}\borbit$|\(layer \d+\)|\bstatic layer\b|\bfill [A-Za-z]+ volume\b|\b[A-Z][a-z]+[- ](?:and )?[A-Z][a-z]+ [Cc]omparison\b/i },
     { id: 'composite', re: /\bcomposite\b|\bmosaic\b|\bcombin(?:es|ed|ing) (?:data|images|observations)|\bstitched\b|\bmulti-?wavelength\b/i },
     { id: 'enhanced', re: /\bfalse[- ]colou?r\b|\benhanced[- ]colou?r\b|\bcolou?rized\b|\brepresentative colou?r\b|\bcolou?r[- ]enhanced\b|\bcolou?r-coded\b|\bexaggerated colou?r\b/i },
@@ -507,10 +508,23 @@
 
   var EVENT_RE = /\b(?:astronauts?|press conference|news conference|briefing|ceremony|employees|engineers? (?:and|work|inspect)|technicians?|clean ?room|test stand|launch pad|liftoff|lifts off|rollout|mock-?up|the media and guests|is seen on (?:a|the) screen|on display|exhibit|audience|attendees|speaks|speaking|unveils|signing|visitors|panel discussion|town hall|award|students|interns?|workshop|employee|crew members?|spacesuit|integration and testing|vibration test|acoustic test)\b/i;
   var HARDWARE_RE = /\b(?:technicians?|engineers?|clean ?room|test stand|launch pad|liftoff|lifts off|rollout|mock-?up|integration and testing|vibration test|thermal vacuum|acoustic test|assembly|assembled|being prepared|prepare[sd]?|shipping|unboxing|installed|installation|crane|team members|press kit|logo|mission patch|briefing|press release graphic|thumbnail|recap|boarding[- ]pass|send your name|poem|gives an overview|interview|webinar|video slate|slate image|title card|celebrating|exploring space together|b-?roll|hot fire|stowed|logos|discuss(?:es|ing)?|launch coverage|roll ?out|lift-?off)\b/i;
+  // NASA's own photo library is mostly pictures of people, rockets and buildings taken by agency
+  // photographers. One of those counts as a sky picture only when its title or opening line
+  // describes a sky scene or a view from space.
+  var SKY_SCENE_TITLE_RE = /\b(?:eclipse|conjunction|occultation|transit|supermoon|super moon|blue moon|blood moon|harvest moon|moonrise|moonset|moon ?rise|moon ?set|crescent|gibbous|full moon|new moon|phases|aurora|meteors?|meteor shower|comet|milky way|night sky|star ?trails?|planets? align|alignment|from (?:the )?(?:space station|ISS|orbit|space)|seen from|telescope|observatory)\b/i;
+  var SKY_SCENE_RE = /\b(?:moon|sun|venus|mars|jupiter|saturn|mercury|comet|milky way|aurora|eclipse|stars?|planets?|nebula|galaxy|meteors?)\b[^.]{0,80}?\b(?:is seen|are seen|is visible|are visible|rises?|rising|sets?|setting|appears?|is pictured|are pictured|passes|transits?|shines?|glows?|hangs?|eclipsed)\b|\b(?:pictured|photographed|seen|captured|imaged) (?:from|by|aboard|as) (?:the )?(?:International Space Station|space station|ISS|orbit|space|Orion|spacecraft)|\b(?:orbiting|orbited) (?:above|over)\b/i;
+  function agencyPhoto(rec) {
+    if (rec.sourceId !== 'nasa-ivl') { return false; }
+    var center = String(rec.center || '').toUpperCase();
+    if (!rec.photographer && !EVENT_CENTERS[center]) { return false; }
+    var title = rec.title || '';
+    if (SKY_SCENE_TITLE_RE.test(title)) { return false; }
+    return !SKY_SCENE_RE.test(title + ' \n ' + firstSentence(rec.description || ''));
+  }
   var PLACE_RE = /headquarters|visitor complex|auditorium|museum|exhibit hall|press site|news center|event/i;
   var CENTER_ID_RE = /^(?:jsc|ksc|kls|afrc|grc|msfc|larc|arc|hq|nhq|gsfc|ssc|wstf|maf)[-_]?\d{2,4}[a-z]{0,2}[-_]?\d+[a-z]?$/i;
   var SKY_WORD_RE = /\b(?:telescope|nebula|galaxy|galaxies|planet|moon|comet|asteroid|stars?|sun|solar|eclipse|aurora|sky|Earth|Mars|Jupiter|Saturn|Venus|Mercury)\b/i;
-  var PROMO_RE = /\b(?:briefing|press kit|logos?|mission patch|thumbnail|recap|boarding[- ]pass|send your name|poem|webinar|interview|video slate|slate image|title card|b-?roll|launch coverage|press release graphic|music|song|playlist|sonifi\w*|sounds|album|Holst|narrated|test video|this video|poster|celebrating|receives? a shipment|shipment|policy|policies|update on (?:the )?implementation|press conference|news conference|ceremony|ribbon[- ]cutting|groundbreaking|town hall|testimony|congressional|hearing|gala|reception|award(?:s|ed)?|signing)\b/i;
+  var PROMO_RE = /\b(?:briefing|press kit|logos?|mission patch|thumbnail|recap|boarding[- ]pass|send your name|poem|webinar|interview|video slate|slate image|title card|b-?roll|launch coverage|press release graphic|music|song|playlist|sonifi\w*|sounds|album|Holst|narrated|test video|this video|poster|celebrating|receives? a shipment|shipment|policy|policies|agreements?|accords?|memorandum|rolls? out|core stage|stacking|stacked|flight tests?|drones?|delegation|ambassador|embassy|administrator|update on (?:the )?implementation|press conference|news conference|ceremony|ribbon[- ]cutting|groundbreaking|town hall|testimony|congressional|hearing|gala|reception|award(?:s|ed)?|signing)\b/i;
   // A quoted title with a byline (“I Saw Venus At Lunchtime” by Rayme Waters) is a poem or a song.
   var QUOTED_WORK_RE = /^\s*[“"][^”"]{3,}[”"]\s*by [A-Z]/;
   var EVENT_CENTERS = { HQ: 1, KSC: 1, JSC: 1, AFRC: 1, GRC: 1, LARC: 1, MSFC: 1, SSC: 1, ARC: 1, WSTF: 1, MAF: 1 };
@@ -543,6 +557,9 @@
     }
     if (PLACE_RE.test(where) && !SKY_WORD_RE.test(title + ' ' + first)) {
       return { cls: 'event', basis: 'Taken at ' + String(rec.location || rec.album).slice(0, 60) + ', with no sky object in the caption' };
+    }
+    if (agencyPhoto(rec)) {
+      return { cls: 'event', basis: 'A NASA staff photo whose caption describes no sky scene or view from space' };
     }
     for (var i = 0; i < CLASS_RULES.length; i++) {
       var m = CLASS_RULES[i].re.exec(hay);
