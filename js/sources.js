@@ -793,7 +793,7 @@
     search: function (entry) {
       var self = this, sk = this.skyOf(entry), t0 = Date.now();
       if (!sk) { return Promise.resolve({ records: [], total: 0, ms: 0 }); }
-      var pos = sk.ra != null ? Promise.resolve({ ra: sk.ra, dec: sk.dec, oname: null }) : sesame(sk.t);
+      var pos = sk.ra != null ? Promise.resolve({ ra: sk.ra, dec: sk.dec, oname: sk.t || null }) : sesame(sk.t);
       return pos.then(function (p) {
         if (p.error) { return { error: errorText(p.error, 'The CDS name resolver'), errorKind: p.error.kind, records: [], ms: Date.now() - t0 }; }
         if (p.none) { return { records: [], total: 0, ms: Date.now() - t0 }; }

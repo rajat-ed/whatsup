@@ -663,6 +663,10 @@ test('a kind word opens that category', function () {
   var r = kind('galaxies'); assert.strictEqual(r.kind, 'category'); assert.strictEqual(r.cat, 'galaxies');
 });
 
+test('a VIIRS band named M13 is not the Hercules Cluster', function () {
+  assert.strictEqual(CORE.relevance({ title: 'nigeria_vir_2013353_M13.jpg', description: '', keywords: [] }, CAT.BY_ID.m13).score, 0);
+  assert.strictEqual(CORE.relevance({ title: 'M13_hubble.jpg', description: '', keywords: [] }, CAT.BY_ID.m13).score, 1);
+});
 console.log('Duplicates across archives');
 function dupRec(src, id, title, day, w, h) { return { id: src + ':' + id, sourceId: src, sourceRecordId: id, title: title, description: '', sortDate: day, width: w, height: h, keywords: [], cls: 'unstated', previewUrl: 'https://x.org/' + src + id + '.jpg', originalUrl: 'https://x.org/' + src + id + '.jpg' }; }
 test('the same release in two archives is shown once', function () {

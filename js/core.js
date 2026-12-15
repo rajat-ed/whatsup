@@ -272,6 +272,10 @@
     // Survey cut-outs, live Sun and Earth images and rover frames are fetched for one object by its
     // position or by the instrument that watches it: they show that object by construction.
     if (rec.forEntry && entry && rec.forEntry === entry.id) { return { score: 1, basis: rec.forBasis || 'Fetched for this object' }; }
+    // Earth-observing cameras (VIIRS, MODIS) name their bands M1 to M16, as in "nigeria_vir_2013353_M13".
+    if (entry && /^m\d+$/.test(entry.id) && /(?:^|[_\W])(?:vir|viirs|modis)(?:[_\W]|$)/i.test((rec.title || '') + ' ' + (rec.sourceRecordId || ''))) {
+      return { score: 0, basis: 'An Earth satellite camera band (VIIRS or MODIS), not a Messier object' };
+    }
     var ns = notSky(rec, entry);
     if (ns) { return { score: 0, basis: ns, notSky: true }; }
     if (entry.con) { return constellationRelevance(rec, entry); }
