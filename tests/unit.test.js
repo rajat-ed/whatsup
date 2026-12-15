@@ -578,6 +578,17 @@ test('Mars: test sites and prototypes on Earth are not Mars', function () {
   assert(rr('First Controlled Flight of Mars Helicopter Prototype', 'A test flight of a full-scale prototype in a vacuum chamber.', 'mars').score < 0.5);
   assert.strictEqual(rr('Mars Express view of frost on Olympus Mons', '', 'mars').score, 1);
 });
+test('frames from NASA visualizations rank below observations', function () {
+  var svs = 'https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a003600/a003607/sl9_still-0358.jpg';
+  var frame = { title: 'Fragment “k” impacts Jupiter', description: 'Fragment “k” impacts Jupiter', originalUrl: svs, keywords: [] };
+  assert.strictEqual(CORE.classify(frame).cls, 'simulation');
+  assert.strictEqual(CORE.relevance(frame, CAT.BY_ID.jupiter).score, 0.6);
+  var real = { title: 'Hubble view of Jupiter', description: '', originalUrl: svs, keywords: [] };
+  assert.strictEqual(CORE.relevance(real, CAT.BY_ID.jupiter).score, 1);
+  var plain = { title: 'Fragment “k” impacts Jupiter', description: '', originalUrl: 'https://example.org/x.jpg', keywords: [] };
+  assert.notStrictEqual(CORE.classify(plain).cls, 'simulation');
+  assert.strictEqual(CORE.classify({ title: 'Jupiter Earth Comparison', description: '' }).cls, 'diagram');
+});
 test('star atlas engravings still count for constellations', function () {
   assert(cr('Orion, from Uranometria (1603), engraving', '', 'c_orion').score > 0);
   assert.strictEqual(cr('Orion the hunter, Greek mythology, oil on canvas', '', 'c_orion').score, 0);

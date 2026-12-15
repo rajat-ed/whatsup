@@ -601,6 +601,8 @@
       if (iauChart) { title = String(p.title || '').replace(/^File:/, '').replace(/ IAU\.svg$/i, '') + ' star chart (IAU and Sky & Telescope)'; }
       var rawDate = stripHtml(v('DateTimeOriginal'));
       var given = parseLooseDate(v('DateTimeOriginal'));
+      // A camera clock left unset gives years like 1410: no date is better than a wrong one.
+      if (given && (+given.slice(0, 4) < 1500 || +given.slice(0, 4) > new Date().getFullYear() + 1)) { given = null; }
       var uploaded = ii.timestamp ? ii.timestamp.slice(0, 10) : null;
       function clean(u) { return u ? String(u).replace(/[?&]utm_[^&]*/g, '').replace(/\?$/, '') : null; }
       var thumb = clean(ii.thumburl) || clean(ii.url);

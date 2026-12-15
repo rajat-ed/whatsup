@@ -227,6 +227,7 @@
   var ART_CAT_RE = /\b(?:paintings?|artworks?|sculptures?|statues?|statuettes|busts|prints of|engravings|etchings|lithographs|woodcuts|frescoes|tapestries|mytholog\w*|deities|gods|goddesses|numismatic\w*|coins|museums?|collections of|portrait paintings|portrait photographs|portraits of|people|postage stamps|stamps of|films?|television|video games?|musical instruments|recorders|watercraft|ships|locomotives|rail transport|mass rapid transit|insects|lepidoptera|moths|butterflies|inaturalist|gbif|iupiter|inscriptions|reliefs|steles|altars|celestia|logos|heraldry|coats of arms|book illustrations|manuscripts|tarot|astrology|horoscopes)\b/i;
   // Star atlases and celestial globes are drawings, but they are maps of the sky.
   var SKY_MAP_RE = /\b(?:star (?:atlas|chart|map)s?|celestial (?:atlas|map|globe|chart)s?|Uranometria|Urania['\u2019]s Mirror|Firmamentum|planisphere|constellation (?:chart|map)s?)\b/i;
+  var SVS_RES = { score: 0.6, basis: 'A frame from a NASA visualization, kept with the weaker matches' };
   var RAW_FRAME_RES = { score: 0.6, basis: 'Rover camera frame: a close-up of the ground, kept with the weaker matches' };
   var RAW_FRAME_RE = /\bSol \d+\b.*\b(?:Cameras?|Hazcam|Navcam|Mastcam(?:-Z)?|WATSON|SuperCam|CacheCam|MAHLI|ChemCam|MARDI|SHERLOC|PIXL)\b/i;
   function notSky(rec, entry) {
@@ -278,6 +279,7 @@
         // Group pictures of the planets ("The 8 planets plus Pluto") are about none of them.
         if (GROUP_RE.test(title) || distinctBodies(title, entry) >= 2) { return excluded(rec, entry, { score: 0.6, basis: 'One of several worlds in the picture' }); }
         if (entry.c === 'planets' && RAW_FRAME_RE.test(rec.title || '')) { return excluded(rec, entry, RAW_FRAME_RES); }
+        if (svsFrame(rec)) { return excluded(rec, entry, SVS_RES); }
         return excluded(rec, entry, { score: 1, basis: 'Named in the title ("' + terms[i] + '")' });
       }
       if (re.test(kw) && res.score < 0.9) { res = { score: 0.9, basis: 'Listed in the source\'s keywords ("' + terms[i] + '")' }; }
@@ -459,7 +461,7 @@
   var CLASS_RULES = [
     { id: 'illustration', re: /\bartist['’]?s? (?:concept|conception|impression|rendering|illustration|depiction)|\billustration\b|\billustrated\b|\bconcept art\b|\bfictional\b|\bartwork\b|\brendering\b|\banimation still\b|\bartist concept\b|\(artist|\b\d[\d,]* Earths (?:fill|fit|inside)\b/i },
     { id: 'simulation', re: /\bsimulat(?:ion|ed)\b|\banimation\b|\bcomputer[- ]generated\b|\bcomputer model\b|\bvisualization\b|\bvisualisation\b|\bmodel(?:ed|led)? (?:of|showing)\b/i },
-    { id: 'diagram', re: /\b(?:this|the) (?:graphic|chart|diagram|infographic|plot|graph|map) (?:shows|illustrates|depicts|compares)|\bdiagram\b|\binfographic\b|\bspectrum\b|\btransmission spectrum\b|\b(?:light-(?:second|minute|hour|year)|astronomical unit) definition\b|\bline tracing\b|\bpath of the\b|\b(?:view|map) of the (?:inner |outer |whole )?solar system\b|\bsolar system (?:with a glowing sun|showing)\b|\bto scale\b|\bsize comparison\b|\b(?:size )?compared (?:to|with) (?:Earth|Japan|Korea|the United States|[A-Z][a-z]+ and [A-Z][a-z]+)\b|\borbit(?:al)? (?:diagram|path|plot)\b|\b\d{4} [A-Z]{2}\d* orbit\b|^[^.]{0,40}\borbit$|\(layer \d+\)|\bstatic layer\b|\bfill [A-Za-z]+ volume\b/i },
+    { id: 'diagram', re: /\b(?:this|the) (?:graphic|chart|diagram|infographic|plot|graph|map) (?:shows|illustrates|depicts|compares)|\bdiagram\b|\binfographic\b|\bspectrum\b|\btransmission spectrum\b|\b(?:light-(?:second|minute|hour|year)|astronomical unit) definition\b|\bline tracing\b|\bpath of the\b|\b(?:view|map) of the (?:inner |outer |whole )?solar system\b|\bsolar system (?:with a glowing sun|showing)\b|\bto scale\b|\bsize comparison\b|\b(?:size )?compared (?:to|with) (?:Earth|Japan|Korea|the United States|[A-Z][a-z]+ and [A-Z][a-z]+)\b|\borbit(?:al)? (?:diagram|path|plot)\b|\b\d{4} [A-Z]{2}\d* orbit\b|^[^.]{0,40}\borbit$|\(layer \d+\)|\bstatic layer\b|\bfill [A-Za-z]+ volume\b|\b[A-Z][a-z]+[- ](?:and )?[A-Z][a-z]+ [Cc]omparison\b/i },
     { id: 'composite', re: /\bcomposite\b|\bmosaic\b|\bcombin(?:es|ed|ing) (?:data|images|observations)|\bstitched\b|\bmulti-?wavelength\b/i },
     { id: 'enhanced', re: /\bfalse[- ]colou?r\b|\benhanced[- ]colou?r\b|\bcolou?rized\b|\brepresentative colou?r\b|\bcolou?r[- ]enhanced\b|\bcolou?r-coded\b|\bexaggerated colou?r\b/i },
     { id: 'raw', re: /\braw image\b|\bunprocessed\b/i }
@@ -499,6 +501,17 @@
   var QUOTED_WORK_RE = /^\s*[“"][^”"]{3,}[”"]\s*by [A-Z]/;
   var EVENT_CENTERS = { HQ: 1, KSC: 1, JSC: 1, AFRC: 1, GRC: 1, LARC: 1, MSFC: 1, SSC: 1, ARC: 1, WSTF: 1, MAF: 1 };
 
+  // NASA's Scientific Visualization Studio renders animations; a frame from one whose caption is only
+  // its title ("Fragment k impacts Jupiter") is a rendering, not an observation.
+  var SVS_URL_RE = /\/(?:cds\/)?svs\//i;
+  var OBSERVED_RE = /\b(?:Hubble|Webb|JWST|Juno|JunoCam|Cassini|Voyager|Galileo|New Horizons|SDO|SOHO|Chandra|Spitzer|Swift|Fermi|MESSENGER|Mariner|Pioneer|Lunar Reconnaissance|LRO|Terra|Aqua|MODIS|Landsat|VIIRS|Suomi|GOES|observ\w*|photo\w*|captured|telescope|camera|imaged)\b/i;
+  function svsFrame(rec) {
+    var u = rec.originalUrl || '';
+    if (!SVS_URL_RE.test(u)) { return false; }
+    var t = normTitle(rec.title || ''), d = normTitle(rec.description || '');
+    if (d && d !== t && d.indexOf(t) !== 0) { return false; }
+    return !OBSERVED_RE.test(rec.title || '');
+  }
   function classify(rec) {
     var title = rec.title || '';
     var first = firstSentence(rec.description || '');
@@ -520,6 +533,7 @@
       var m2 = SELF_RULES[j].re.exec(rest);
       if (m2) { return { cls: SELF_RULES[j].id, basis: 'Source text says "' + m2[0].trim() + '"' }; }
     }
+    if (svsFrame(rec)) { return { cls: 'simulation', basis: 'A frame from NASA\'s Scientific Visualization Studio, with no caption saying it is an observation' }; }
     // A bare NASA centre photo number ("jsc2023e010189") is a photo of people or hardware
     // unless its caption opens on something in the sky.
     if (CENTER_ID_RE.test(title.trim()) && !SKY_WORD_RE.test(first)) {
