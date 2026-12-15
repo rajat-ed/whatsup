@@ -153,36 +153,86 @@
   }
 
   function dayNumber() { var d = new Date(); return Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5); }
+  function pickHtml(e) {
+    return '<article class="pick" id="pa-' + e.id + '"><a class="pick-img" href="' + objHref(e) + '" tabindex="-1" aria-hidden="true"><span class="pick-ph" id="pk-' + e.id + '"></span></a>' +
+      '<div class="pick-body"><h3><a href="' + objHref(e) + '">' + esc(e.n) + '</a></h3>' +
+      '<p class="look"><span>Look for</span> ' + esc(e.l) + '</p></div></article>';
+  }
   function renderPicks() {
     var pool = CAT.ENTRIES.filter(function (e) { return e.l && e.c !== 'constellations' && e.c !== 'exoplanets'; });
-    var n = dayNumber(), picks = [], used = {};
-    for (var i = 0; picks.length < 3 && i < 50; i++) {
+    var n = dayNumber(), picks = [], used = {}, shown = {}, spares = [];
+    for (var i = 0; i < pool.length; i++) {
       var e = pool[(n * 7 + i * 53) % pool.length];
-      if (!used[e.c]) { used[e.c] = 1; picks.push(e); }
+      if (shown[e.id]) { continue; }
+      if (picks.length < 3 && !used[e.c]) { used[e.c] = 1; shown[e.id] = 1; picks.push(e); } else if (spares.length < 12) { spares.push(e); }
     }
-    $('picks').innerHTML = picks.map(function (e) {
-      return '<article class="pick"><a class="pick-img" href="' + objHref(e) + '" tabindex="-1" aria-hidden="true"><span class="pick-ph" id="pk-' + e.id + '"></span></a>' +
-        '<div class="pick-body"><h3><a href="' + objHref(e) + '">' + esc(e.n) + '</a></h3>' +
-        '<p class="look"><span>Look for</span> ' + esc(e.l) + '</p></div></article>';
-    }).join('');
-    picks.forEach(function (e) {
-      var term = (e.q || [e.n])[0];
-      NASA.page(term, { from: NOW_Y - 15, to: NOW_Y }, 1).then(function (r) {
-        var best = (r.records || []).filter(function (x) {
-          return CORE.relevance(x, e).score >= 0.9 && (x.cls === 'unstated' || x.cls === 'composite' || x.cls === 'enhanced' || x.cls === 'raw');
-        });
-        best = CORE.sortRecords(best, 'latest', NOW_Y)[0];
+    $('picks').innerHTML = picks.map(pickHtml).join('');
+    // Each pick shows the first picture that actually loads: the agencies' own photos first, then
+    // Commons, then a sky-survey cut-out. If none loads, another object takes its place.
+    function fill(e) {
+      pickPicture(e).then(function (found) {
         var ph = $('pk-' + e.id);
         if (!ph) { return; }
-        if (best) {
-          var img = new Image();
-          img.alt = ''; img.decoding = 'async';
-          img.onload = function () { ph.appendChild(img); ph.classList.add('has-img'); };
-          img.src = best.mediumUrl;
-          ph.setAttribute('title', best.title + ' · ' + best.sourceName);
-        } else { ph.classList.add('no-img'); }
+        if (found) {
+          ph.appendChild(found.img); ph.classList.add('has-img');
+          ph.setAttribute('title', found.rec.title + ' · ' + found.rec.sourceName);
+          return;
+        }
+        var art = $('pa-' + e.id), next = spares.shift();
+        if (!art) { return; }
+        if (!next) { ph.classList.add('no-img'); return; }
+        art.outerHTML = pickHtml(next);
+        fill(next);
       });
-    });
+    }
+    picks.forEach(fill);
+  }
+  function pickPicture(e) {
+    var okCls = { unstated: 1, composite: 1, enhanced: 1, raw: 1, survey: 1 };
+    var term = (e.q || [e.n])[0];
+    function safe(p) { return Promise.resolve(p).then(function (r) { return r || {}; }, function () { return {}; }); }
+    // All lookups start at once; their pictures are tried in this order.
+    var lookups = [
+      safe(NASA.page(term, { from: NOW_Y - 15, to: NOW_Y }, 1)),
+      safe(SRC.byId['nasa-science'] && SRC.byId['nasa-science'].search(e)),
+      safe(SRC.byId.commons && SRC.byId.commons.search(e)),
+      safe(SRC.byId.survey && SRC.byId.survey.applies(e) ? SRC.byId.survey.search(e) : null)
+    ];
+    function candidates(r) {
+      var list = (r.records || []).filter(function (x) {
+        if (!x.mediumUrl && !x.thumbUrl) { return false; }
+        if (x.sourceId === 'survey') { return true; }
+        var rel = CORE.relevance(x, e);
+        return !rel.notSky && !rel.inside && rel.score >= 0.9 && okCls[x.cls];
+      });
+      // Sky-survey cut-outs keep their own order (sharpest map first); photos go newest first.
+      return (list.length && list[0].sourceId === 'survey' ? list : CORE.sortRecords(list, 'latest', NOW_Y)).slice(0, 4);
+    }
+    function tryImage(rec) {
+      return new Promise(function (res) {
+        var img = new Image(), done = false;
+        img.alt = ''; img.decoding = 'async';
+        if (rec.checkBlank) { img.crossOrigin = 'anonymous'; }
+        var t = setTimeout(function () { finish(false); }, 12000);
+        function finish(ok) { if (done) { return; } done = true; clearTimeout(t); res(ok ? { img: img, rec: rec } : null); }
+        img.onload = function () { finish(img.naturalWidth > 0 && !(rec.checkBlank && blankPicture(img))); };
+        img.onerror = function () { finish(false); };
+        img.src = UI.safeUrl(rec.mediumUrl || rec.thumbUrl) || '';
+      });
+    }
+    var li = 0;
+    function nextLookup() {
+      if (li >= lookups.length) { return Promise.resolve(null); }
+      return lookups[li++].then(function (r) {
+        var c = candidates(r), ci = 0;
+        function nextCand() {
+          if (ci >= c.length) { return nextLookup(); }
+          return tryImage(c[ci++]).then(function (hit) { return hit || nextCand(); });
+        }
+        return nextCand();
+      });
+    }
+    return nextLookup();
   }
 
   /* =========================== SEARCH =========================== */

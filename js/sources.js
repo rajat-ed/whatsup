@@ -788,13 +788,14 @@
       rec.format = 'jpg';
       return rec;
     },
-    keys: function (sk, dec) {
+    keys: function (sk, dec, cat) {
       var f = sk.f, out = [];
       if (sk.wide) { return ['mellinger']; }
       // The sharper surveys cover only part of the sky; a cut-out from outside them comes back blank
       // and the page drops it (see checkBlank).
       if (f <= 0.25) { out.push('hst'); }
-      if (f <= 1) { out.push('legacy'); }
+      // The Legacy Surveys avoid the Milky Way's band, so they are tried for galaxies only.
+      if (f <= 1 && cat === 'galaxies') { out.push('legacy'); }
       if (f <= 10) { out.push('dss2'); }
       if (f <= 1.5 && dec > -29) { out.push('ps1'); }
       if (f <= 3) { out.push('twomass'); }
@@ -808,7 +809,7 @@
       return pos.then(function (p) {
         if (p.error) { return { error: errorText(p.error, 'The CDS name resolver'), errorKind: p.error.kind, records: [], ms: Date.now() - t0 }; }
         if (p.none) { return { records: [], total: 0, ms: Date.now() - t0 }; }
-        var recs = self.keys(sk, p.dec).map(function (k) { return self.record(entry, k, p, sk.f); });
+        var recs = self.keys(sk, p.dec, entry.c).map(function (k) { return self.record(entry, k, p, sk.f); });
         return { records: recs, total: recs.length, ms: Date.now() - t0, objectType: otypeText(p.otype), position: p };
       });
     }
