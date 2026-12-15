@@ -709,6 +709,12 @@
     twomass: { hips: 'CDS/P/2MASS/color', label: 'the Two Micron All Sky Survey (2MASS)', light: 'near-infrared light', res: 1.0, epoch: '1997 to 2001', year: '2001',
       credit: 'Two Micron All Sky Survey (University of Massachusetts and IPAC/Caltech, for NASA and NSF); colour map by CDS, Strasbourg',
       rights: 'Free to use with the credit line (2MASS acknowledgement).' },
+    legacy: { hips: 'CDS/P/DESI-Legacy-Surveys/DR10/color', label: 'the DESI Legacy Imaging Surveys', light: 'visible and near-infrared light', res: 0.262, epoch: '2014 to 2021', year: '2021',
+      credit: 'DESI Legacy Imaging Surveys DR10 (NOIRLab, Berkeley Lab and partners); colour map by CDS, Strasbourg',
+      rights: 'Free to use with the credit line (Legacy Surveys acknowledgement).' },
+    hst: { hips: 'CDS/P/HST/EPO', label: 'the Hubble picture map (HST/EPO)', light: 'visible light', res: 0.1, epoch: 'over many years of Hubble observations', year: '',
+      credit: 'NASA, ESA and STScI (Hubble outreach images); sky map by CDS, Strasbourg',
+      rights: 'Hubble pictures are free to use with the credit line (NASA and ESA image use rules).' },
     mellinger: { hips: 'CDS/P/Mellinger/color', label: 'Axel Mellinger\'s Milky Way panorama', light: 'visible light', res: 36, epoch: '2007 to 2009', year: '2009',
       credit: 'Axel Mellinger, Milky Way Panorama 2.0; served by CDS, Strasbourg',
       rights: 'Free for education and research with the credit line. Ask the author before commercial use.' }
@@ -734,7 +740,7 @@
   }
   function round(n, d) { var k = Math.pow(10, d); return Math.round(n * k) / k; }
   var SURVEY = {
-    id: 'survey', name: 'All-sky surveys (DSS, Pan-STARRS, 2MASS, Mellinger) via CDS Strasbourg', short: 'Sky surveys', tier: 1,
+    id: 'survey', name: 'Sky maps (Hubble, Legacy Surveys, DSS, Pan-STARRS, 2MASS, Mellinger) via CDS Strasbourg', short: 'Sky surveys', tier: 1,
     homepage: 'https://aladin.cds.unistra.fr/AladinLite/',
     skyOf: function (entry) {
       if (entry.sky) { return entry.sky; }
@@ -759,7 +765,7 @@
         ? 'A ' + fovText + ' wide view of the sky around ' + entry.n + ', centred at ' + where + ', from ' + sv.label + ', a picture of the whole sky stitched together from photographs taken ' + sv.epoch + '.'
         : 'A ' + fovText + ' wide patch of sky centred on ' + (pos.oname || entry.n) + ' (' + where + '), cut from ' + sv.label + ', a map of the whole sky made from telescope photographs taken ' + sv.epoch + '.') +
         ' It shows the sky as it looks in ' + sv.light + '. North is up and east is to the left.' +
-        (f < 0.15 ? ' Small objects look soft here: the survey is much less sharp than Hubble or Webb.' : '');
+        (f < 0.15 && sv.res >= 0.5 ? ' Small objects look soft here: this survey is much less sharp than Hubble or Webb.' : '');
       var aladin = 'https://aladin.cds.unistra.fr/AladinLite/?target=' + encodeURIComponent(round(pos.ra, 5) + ' ' + round(pos.dec, 5)) + '&fov=' + round(f, 4) + '&survey=' + encodeURIComponent(sv.hips);
       var other = [];
       if (!con && pos.oname) { other.push({ name: 'SIMBAD data for ' + pos.oname, url: 'https://simbad.cds.unistra.fr/simbad/sim-id?Ident=' + encodeURIComponent(pos.oname) }); }
@@ -767,9 +773,10 @@
         id: 'survey:' + entry.id + ':' + key, sourceId: 'survey', sourceName: 'Sky survey: ' + sv.label.replace(/^the /, ''), sourceShort: 'Sky surveys', sourceTier: 1,
         sourceRecordId: entry.id + '-' + key, sourceUrl: aladin, sourceUrlIsFile: false,
         title: title, description: desc, keywords: [], credit: sv.credit,
-        dates: {}, dateRows: [{ label: 'Survey photographs taken', text: sv.epoch }],
-        dateNote: 'A survey picture is put together from photographs taken over several years, so it has no single date.',
-        sortDate: sv.year, sortDateLabel: 'Survey completed',
+        dates: {}, dateRows: [{ label: key === 'hst' ? 'Hubble pictures taken' : 'Survey photographs taken', text: sv.epoch }],
+        dateNote: 'A sky-map picture is put together from photographs taken over several years, so it has no single date.',
+        sortDate: sv.year, sortDateLabel: sv.year ? 'Survey completed' : 'No single date',
+        checkBlank: true,
         thumbUrl: this.url(sv, pos.ra, pos.dec, f, 480), mediumUrl: this.url(sv, pos.ra, pos.dec, f, 900),
         previewUrl: this.url(sv, pos.ra, pos.dec, f, Math.min(w, 1600)), originalUrl: this.url(sv, pos.ra, pos.dec, f, w),
         width: w, height: h, bytes: null, variants: [], otherPages: other,
@@ -784,6 +791,10 @@
     keys: function (sk, dec) {
       var f = sk.f, out = [];
       if (sk.wide) { return ['mellinger']; }
+      // The sharper surveys cover only part of the sky; a cut-out from outside them comes back blank
+      // and the page drops it (see checkBlank).
+      if (f <= 0.6) { out.push('hst'); }
+      if (f <= 1) { out.push('legacy'); }
       if (f <= 10) { out.push('dss2'); }
       if (f <= 1.5 && dec > -29) { out.push('ps1'); }
       if (f <= 3) { out.push('twomass'); }
@@ -827,9 +838,9 @@
           id: 'sun-live:' + v[0], sourceId: 'sun-live', sourceName: 'SOHO real-time images (ESA & NASA)', sourceShort: 'SOHO today', sourceTier: 1,
           sourceRecordId: v[0], sourceUrl: 'https://soho.nascom.nasa.gov/data/realtime-images.html', sourceUrlIsFile: false,
           title: v[1], description: v[2], keywords: [], credit: v[3],
-          dates: {}, dateRows: [{ label: 'Image time', text: 'The newest image on the SOHO real-time page. The time it was taken (in UT) is printed on the image.' }],
+          dates: {}, dateRows: [{ label: 'Image time', text: 'The newest image on the SOHO real-time page, usually from the last few hours. SOHO prints the time it was taken (in UT) on the image itself; this page cannot read it.' }],
           dateNote: 'These pictures are replaced several times a day, so the one you see is the latest available when the page loaded.',
-          sortDate: day, sortDateLabel: 'Latest real-time image',
+          sortDate: day, sortDateLabel: 'Latest real-time image', cardDate: 'Latest image',
           thumbUrl: url, mediumUrl: url, previewUrl: url, originalUrl: url, width: 1024, height: 1024, bytes: null, variants: [], otherPages: [],
           rights: { text: 'SOHO and SDO images are free to use with the credit line. SOHO is a project of ESA and NASA.', url: 'https://soho.nascom.nasa.gov/data/data_policy.html', linkName: 'SOHO data use policy', download: true },
           forEntry: 'sun', forBasis: 'A solar observatory\'s latest image of the Sun', fixedCls: v[4], fetchedAt: new Date().toISOString()
@@ -974,23 +985,80 @@
           return enrich(rec);
         }).filter(Boolean);
       },
+      // The archive's own search page carries its results as a small script array
+      // ({ id, title, width, height, src, url, potw }); it reaches the whole archive, not only the newest 25.
+      parseSearch: function (html) {
+        var a = /var images = (\[[\s\S]*?\]);/.exec(String(html || ''));
+        if (!a) { return []; }
+        var re = /\{\s*id:\s*'([^']+)',\s*title:\s*'([^']*)',\s*width:\s*(\d+),\s*height:\s*(\d+),\s*src:\s*'([^']+)',\s*url:\s*'([^']+)',\s*potw:\s*'([^']*)'\s*\}/g, m, out = [];
+        while ((m = re.exec(a[1]))) {
+          var thumb = m[5].replace(/^http:/, 'https:');
+          if (!o.thumbRe.test(thumb) || !/^\/[a-z0-9_\/-]+\/$/i.test(m[6])) { continue; }
+          var when = releaseDate(m[1], m[7]);
+          out.push(enrich({
+            id: o.id + ':' + m[1], sourceId: o.id, sourceName: o.name, sourceShort: o.short, sourceTier: 1,
+            sourceRecordId: m[1], sourceUrl: o.origin + m[6], sourceUrlIsFile: false,
+            title: stripHtml(decodeEntities(m[2])), description: '', description508: '', keywords: [], credit: o.credit,
+            dates: { published: when.day || null }, dateRows: when.day.length === 10 ? [{ label: 'Released by ' + o.short, value: when.day }] : when.text ? [{ label: 'Released by ' + o.short, text: when.text }] : [],
+            dateNote: when.day ? o.short + ' gives the release date, not the day of the observation.' : 'The archive lists no date with this picture.',
+            sortDate: when.day || '', sortDateLabel: 'Released by ' + o.short,
+            thumbUrl: thumb.replace('/thumb300y/', '/thumb700x/'), mediumUrl: thumb.replace('/thumb300y/', '/screen/'), previewUrl: thumb.replace('/thumb300y/', '/screen/'),
+            originalUrl: thumb.replace('/thumb300y/', '/large/'),
+            width: +m[3] || null, height: +m[4] || null, bytes: null, variants: [], otherPages: [],
+            rights: { text: o.rights, url: o.terms, linkName: 'Image use terms (' + o.short + ')', download: true },
+            fetchedAt: new Date().toISOString()
+          }));
+        }
+        return out;
+      },
       search: function (entry) {
         var self = this, t0 = Date.now();
-        return getJSON(o.url, { store: SESSION, maxAge: 1800000, timeout: 15000, text: true }).then(function (r) {
-          if (!r.ok) { return { error: errorText(r, o.short), errorKind: r.kind, records: [], ms: Date.now() - t0 }; }
-          var recs = self.parse(r.data).filter(function (rec) { return CORE.relevance(rec, entry).score >= 0.6; });
+        var terms = [entry.n].concat(entry.q || []).filter(function (t, i, all) { return t && all.indexOf(t) === i; }).slice(0, 2);
+        var reqs = [getJSON(o.url, { store: SESSION, maxAge: 1800000, timeout: 15000, text: true }).then(function (r) { return { r: r, feed: true }; })];
+        terms.forEach(function (t) {
+          reqs.push(getJSON(o.origin + o.path + '?search=' + encodeURIComponent(t).replace(/%20/g, '+'), { store: SESSION, maxAge: 3600000, timeout: 15000, text: true }).then(function (r) { return { r: r }; }));
+        });
+        return Promise.all(reqs).then(function (all) {
+          var seen = {}, recs = [], fails = all.filter(function (x) { return !x.r.ok; });
+          if (fails.length === all.length) { return { error: errorText(fails[0].r, o.short), errorKind: fails[0].r.kind, records: [], ms: Date.now() - t0 }; }
+          all.forEach(function (x) {
+            if (!x.r.ok) { return; }
+            (x.feed ? self.parse(x.r.data) : self.parseSearch(x.r.data)).forEach(function (rec) {
+              if (seen[rec.sourceRecordId]) { return; } // the feed comes first and has the fuller record
+              seen[rec.sourceRecordId] = 1;
+              if (CORE.relevance(rec, entry).score >= 0.6) { recs.push(rec); }
+            });
+          });
           return { records: recs, total: recs.length, ms: Date.now() - t0 };
         });
       }
     };
   }
-  var WEBB_FEED = feedSource({ id: 'esa-webb', name: 'ESA/Webb newest images', short: 'ESA/Webb', homepage: 'https://esawebb.org/images/', url: 'https://esawebb.org/images/feed/',
+  // Release numbers carry the year: weic2216b (2022), potm2611a (Nov 2026), eso0926a (2009), noirlab2620a, iotw2104a.
+  var REL_MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
+  function releaseDate(id, potw) {
+    var p = /^([A-Za-z]{3,4})\.?\s+(\d{1,2}),\s+(\d{4})$/.exec(String(potw || '').trim());
+    if (p && REL_MONTHS[p[1].toLowerCase()]) {
+      var day = p[3] + '-' + pad2(REL_MONTHS[p[1].toLowerCase()]) + '-' + pad2(+p[2]);
+      return { day: day, text: '' };
+    }
+    var m = /^potm(\d\d)(\d\d)/.exec(id);
+    if (m && +m[2] >= 1 && +m[2] <= 12) { return { day: '20' + m[1] + '-' + m[2], text: MONTH_NAMES[+m[2] - 1] + ' 20' + m[1] }; }
+    m = /^(?:weic|heic|potw|iotw|eso|noirlab|noao|gemini|ann|sci|opo)(\d\d)\d\d[a-z]?/.exec(id);
+    if (m) { var y = (+m[1] > 80 ? '19' : '20') + m[1]; return { day: y, text: y }; }
+    return { day: '', text: '' };
+  }
+  var MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var WEBB_FEED = feedSource({ id: 'esa-webb', name: 'ESA/Webb image archive', short: 'ESA/Webb', homepage: 'https://esawebb.org/images/', url: 'https://esawebb.org/images/feed/',
+    origin: 'https://esawebb.org', path: '/images/', thumbRe: /^https:\/\/cdn\.esawebb\.org\/archives\/images\/thumb300y\//,
     hostRe: /^https?:\/\/cdn\.esawebb\.org\/archives\/images\/screen\//, credit: 'ESA/Webb, NASA & CSA',
     rights: 'ESA/Webb images are released under the Creative Commons Attribution 4.0 licence: free to use, with the credit line.', terms: 'https://esawebb.org/copyright/' });
-  var ESO_FEED = feedSource({ id: 'eso', name: 'ESO newest images', short: 'ESO', homepage: 'https://www.eso.org/public/images/', url: 'https://www.eso.org/public/images/feed/',
+  var ESO_FEED = feedSource({ id: 'eso', name: 'ESO image archive', short: 'ESO', homepage: 'https://www.eso.org/public/images/', url: 'https://www.eso.org/public/images/feed/',
+    origin: 'https://www.eso.org', path: '/public/images/', thumbRe: /^https:\/\/cdn\.eso\.org\/images\/thumb300y\//,
     hostRe: /^https?:\/\/cdn\.eso\.org\/images\/screen\//, credit: 'ESO',
     rights: 'ESO images are released under the Creative Commons Attribution 4.0 licence: free to use, with the credit line.', terms: 'https://www.eso.org/public/copyright/' });
-  var NOIRLAB_FEED = feedSource({ id: 'noirlab', name: 'NOIRLab newest images', short: 'NOIRLab', homepage: 'https://noirlab.edu/public/images/', url: 'https://noirlab.edu/public/images/feed/',
+  var NOIRLAB_FEED = feedSource({ id: 'noirlab', name: 'NOIRLab image archive', short: 'NOIRLab', homepage: 'https://noirlab.edu/public/images/', url: 'https://noirlab.edu/public/images/feed/',
+    origin: 'https://noirlab.edu', path: '/public/images/', thumbRe: /^https:\/\/storage\.noirlab\.edu\/media\/archives\/images\/thumb300y\//,
     hostRe: /^https?:\/\/storage\.noirlab\.edu\/media\/archives\/images\/screen\//, credit: 'NOIRLab/NSF/AURA',
     rights: 'NOIRLab images are released under the Creative Commons Attribution 4.0 licence: free to use, with the credit line.', terms: 'https://noirlab.edu/public/copyright/' });
 

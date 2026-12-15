@@ -18,6 +18,8 @@
   function safeUrl(u) { return /^https?:\/\/[^\s"'<>]+$/i.test(u || '') ? u : null; }
   function fmtDate(iso) {
     var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+    var ym = /^(\d{4})-(\d{2})$/.exec(iso || '');
+    if (ym) { return MONTHS[+ym[2] - 1] + ' ' + ym[1]; }
     if (!m) { return iso || ''; }
     return (+m[3]) + ' ' + MONTHS[+m[2] - 1] + ' ' + m[1];
   }

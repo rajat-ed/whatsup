@@ -703,8 +703,8 @@ test('sky survey pictures are pinned to the object and labelled as survey images
 });
 test('survey layers follow the field of view', function () {
   var S = SRC.byId.survey;
-  assert.deepStrictEqual(S.keys({ f: 0.3 }, 20), ['dss2', 'ps1', 'twomass']);
-  assert.deepStrictEqual(S.keys({ f: 0.3 }, -60), ['dss2', 'twomass']);
+  assert.deepStrictEqual(S.keys({ f: 0.3 }, 20), ['hst', 'legacy', 'dss2', 'ps1', 'twomass']);
+  assert.deepStrictEqual(S.keys({ f: 0.3 }, -60), ['hst', 'legacy', 'dss2', 'twomass']);
   assert.deepStrictEqual(S.keys({ f: 25, wide: true }, 0), ['mellinger']);
 });
 test('observatory feeds are read into records with large originals', function () {
@@ -765,6 +765,21 @@ test('audit round: flare classes, namesakes and rotated copies', function () {
   assert.strictEqual(CORE.dedupe([
     { sourceId: 'commons', sourceRecordId: 'a', title: 'Interplanetary Impact (SVS14611 SL9 WIDE PRINT', sortDate: '2024-07-16' },
     { sourceId: 'commons', sourceRecordId: 'b', title: 'Interplanetary Impact (SVS14611 SL9 VERT THUMB', sortDate: '2024-07-16' }]).length, 1);
+});
+test('observatory archive search pages are read beyond the newest feed', function () {
+  var html = "<script>var images = [ { id: 'eso0926a', title: 'The Eagle Nebula', width: 8084, height: 8084, src: 'https://cdn.eso.org/images/thumb300y/eso0926a.jpg', url: '/public/images/eso0926a/', potw: '' }," +
+    " { id: 'potm2611a', title: 'Pillars &amp; dust', width: 100, height: 50, src: 'https://cdn.eso.org/images/thumb300y/potm2611a.jpg', url: '/public/images/potm2611a/', potw: '' }," +
+    " { id: 'bad', title: 'X', width: 1, height: 1, src: 'https://evil.example/thumb300y/x.jpg', url: '/x/', potw: '' } ];</script>";
+  var recs = SRC.byId.eso.parseSearch(html);
+  assert.strictEqual(recs.length, 2);
+  assert.strictEqual(recs[0].sourceUrl, 'https://www.eso.org/public/images/eso0926a/');
+  assert.strictEqual(recs[0].originalUrl, 'https://cdn.eso.org/images/large/eso0926a.jpg');
+  assert.strictEqual(recs[0].sortDate, '2009');
+  assert.strictEqual(recs[0].width, 8084);
+  assert.strictEqual(recs[1].sortDate, '2026-11');
+  assert.strictEqual(recs[1].title, 'Pillars & dust');
+  var n = SRC.byId.noirlab.parseSearch("var images = [ { id: 'iotw2104a', title: 'Serpent', width: 10, height: 10, src: 'https://storage.noirlab.edu/media/archives/images/thumb300y/iotw2104a.jpg', url: '/public/images/iotw2104a/', potw: 'Jan. 27, 2021' } ];");
+  assert.strictEqual(n[0].sortDate, '2021-01-27');
 });
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');

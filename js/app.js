@@ -193,7 +193,7 @@
     var key = p.o ? 'o:' + p.o : 'q:' + p.q + (p.text ? ':text' : '');
     if (S.key === key) { S.limit = PAGE; applyAndRender(false); return; }
     S.key = key; S.token++;
-    S.all = []; S.view = []; S.rendered = []; S.limit = PAGE; S.windows = []; S.loading = false; S.failed = null; S.entry = null; S.src = {};
+    S.all = []; S.bad = {}; S.view = []; S.rendered = []; S.limit = PAGE; S.windows = []; S.loading = false; S.failed = null; S.entry = null; S.src = {};
     $('grid').innerHTML = ''; $('chooser').hidden = true; $('chooser').innerHTML = ''; $('empty').hidden = true;
     $('sourceStatus').innerHTML = ''; $('further').innerHTML = ''; $('hiddenNote').hidden = true; $('activeFilters').innerHTML = '';
     $('count').textContent = ''; $('loadState').textContent = ''; $('loadMore').hidden = true;
@@ -412,9 +412,38 @@
     recs = recs.filter(function (r) { var rel = CORE.relevance(r, e); r.relevance = rel.score; r.matchBasis = rel.basis; r.inside = !!rel.inside; return !rel.notSky; });
     S.all = CORE.dedupe(S.all.concat(recs));
     var counts = {};
-    S.all.forEach(function (r) { counts[r.sourceId] = (counts[r.sourceId] || 0) + 1; });
-    Object.keys(S.src).forEach(function (k) { S.src[k].count = counts[k] || 0; });
+    recount();
     applyAndRender(true);
+  }
+  function recount() {
+    var counts = {};
+    S.all.forEach(function (r) { if (!S.bad[r.id]) { counts[r.sourceId] = (counts[r.sourceId] || 0) + 1; } });
+    Object.keys(S.src).forEach(function (k) { S.src[k].count = counts[k] || 0; });
+  }
+  // A picture whose preview fails to load, or comes back as an empty patch of a sky map, is taken
+  // out of the results rather than left as a grey box.
+  var dropTimer = null;
+  function dropRecord(id) {
+    if (!id || S.bad[id]) { return; }
+    S.bad[id] = true;
+    if (dropTimer) { clearTimeout(dropTimer); }
+    dropTimer = setTimeout(function () { dropTimer = null; recount(); renderSources(); applyAndRender(true); }, 250);
+  }
+  function blankPicture(img) {
+    var w = 24, h = 18, c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    var ctx = c.getContext('2d');
+    if (!ctx || !img.naturalWidth) { return false; }
+    var d;
+    try { ctx.drawImage(img, 0, 0, w, h); d = ctx.getImageData(0, 0, w, h).data; } catch (x) { return false; }
+    var n = w * h, sum = 0, sq = 0, white = 0;
+    for (var i = 0; i < d.length; i += 4) {
+      var l = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+      sum += l; sq += l * l; if (l > 250) { white++; }
+    }
+    var mean = sum / n, sd = Math.sqrt(Math.max(0, sq / n - mean * mean));
+    // The sky-map service fills the parts of the sky a survey never covered with plain white.
+    return sd < 1.5 || mean > 245 || white / n > 0.3;
   }
 
   /* ---------------- filtering ---------------- */
@@ -453,8 +482,9 @@
 
   function applyAndRender(appendOnly) {
     var hidden = { weak: 0, ill: 0, evt: 0, inside: 0, dia: 0 }, base = [];
-    S.strongCount = S.all.filter(function (r) { return r.relevance >= STRONG && !r.inside && r.cls !== 'illustration' && r.cls !== 'event'; }).length;
-    S.all.forEach(function (r) { var h = hiddenReason(r); if (h) { hidden[h]++; } else { base.push(r); } });
+    var all = S.all.filter(function (r) { return !S.bad[r.id]; });
+    S.strongCount = all.filter(function (r) { return r.relevance >= STRONG && !r.inside && r.cls !== 'illustration' && r.cls !== 'event'; }).length;
+    all.forEach(function (r) { var h = hiddenReason(r); if (h) { hidden[h]++; } else { base.push(r); } });
     S.base = base;
     S.hidden = hidden;
     var list = base.filter(function (r) { return passAll(r, null); });
@@ -481,9 +511,9 @@
   // A credit line can be long ("Image: NASA, ESA, CSA, STScI, …; Image Processing: …"); the card shows its start and the viewer shows it whole.
   function creditShort(c) { c = String(c).replace(/^\s*(Image|Credit|Credits|Photo)\s*:\s*/i, ''); return c.length > 90 ? c.slice(0, 88).replace(/[\s,;]+\S*$/, '') + '…' : c; }
   function card(r, i, withObject) {
-    var date = r.sortDate ? UI.fmtDate(r.sortDate) : 'No date';
+    var date = r.cardDate || (r.sortDate ? UI.fmtDate(r.sortDate) : 'No date');
     return '<button type="button" class="card" data-i="' + i + '" data-id="' + esc(r.id) + '">' +
-      '<span class="thumb"><img src="' + esc(UI.safeUrl(r.thumbUrl) || '') + '" alt="" loading="lazy" decoding="async"></span>' +
+      '<span class="thumb"><img' + (r.checkBlank ? ' crossorigin="anonymous" data-blank="1"' : '') + ' src="' + esc(UI.safeUrl(r.thumbUrl) || '') + '" alt="" loading="lazy" decoding="async"></span>' +
       '<span class="card-meta"><span class="card-title">' + esc(r.title) + '</span>' +
       '<span class="card-sub"><span title="' + esc(r.sortDateLabel) + '">' + esc(date) + '</span> · ' + esc(r.sourceShort) + '</span>' +
       (r.credit ? '<span class="card-credit" title="' + esc(r.credit) + '">' + esc(creditShort(r.credit)) + '</span>' : '') +
@@ -814,6 +844,16 @@
         t.parentNode.classList.add('broken');
         t.parentNode.setAttribute('data-msg', 'Preview did not load');
         t.removeAttribute('src');
+        var c = t.closest ? t.closest('#grid .card[data-id]') : null;
+        if (c) { dropRecord(c.getAttribute('data-id')); }
+      }
+    }, true);
+    document.addEventListener('load', function (e) {
+      var t = e.target;
+      if (!t || t.tagName !== 'IMG' || !t.getAttribute('data-blank')) { return; }
+      if (blankPicture(t)) {
+        var c = t.closest ? t.closest('#grid .card[data-id]') : null;
+        if (c) { c.classList.add('gone'); dropRecord(c.getAttribute('data-id')); }
       }
     }, true);
 
