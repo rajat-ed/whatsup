@@ -3,45 +3,69 @@
 <style>body{font:13px/1.4 monospace;background:#fff;color:#000;margin:12px}div{margin:0 0 6px;white-space:pre-wrap;word-break:break-all}</style></head>
 <body><p>Developer check: which image archives answer a request from this page.</p><div id="out"></div>
 <script>
-var J = [
- ['webb-feed-search', 'https://esawebb.org/images/feed/?search=carina'],
- ['eso-feed-search', 'https://www.eso.org/public/images/feed/?search=carina'],
- ['noirlab-feed-search', 'https://noirlab.edu/public/images/feed/?search=carina'],
- ['webb-feed-full', 'https://esawebb.org/images/feed/'],
- ['hubble-feed2', 'https://esahubble.org/images/potw/feed/'],
- ['hubble-feed3', 'https://feeds.feedburner.com/esahubble/images'],
- ['epic-latest', 'https://epic.gsfc.nasa.gov/api/natural'],
- ['epic-enh', 'https://epic.gsfc.nasa.gov/api/enhanced'],
- ['sesame-full', 'https://cds.unistra.fr/cgi-bin/nph-sesame/-oxp/SNV?NGC%201300'],
- ['mars-raw', 'https://mars.nasa.gov/rss/api/?feed=raw_images&category=mars2020&feedtype=json&num=1'],
- ['wp-ngc1300', 'https://en.wikipedia.org/api/rest_v1/page/summary/NGC_1300']
-];
-var I = [
- ['soho-eit304', 'https://soho.nascom.nasa.gov/data/realtime/eit_304/1024/latest.jpg'],
- ['soho-eit171', 'https://soho.nascom.nasa.gov/data/realtime/eit_171/1024/latest.jpg'],
- ['soho-hmi', 'https://soho.nascom.nasa.gov/data/realtime/hmi_igr/1024/latest.jpg'],
- ['soho-hmimag', 'https://soho.nascom.nasa.gov/data/realtime/hmi_mag/1024/latest.jpg'],
- ['soho-c2', 'https://soho.nascom.nasa.gov/data/realtime/c2/1024/latest.jpg'],
- ['sdo-alt', 'https://sdo.gsfc.nasa.gov/assets/img/latest/latest_512_0304.jpg'],
- ['epic-jpg', 'https://epic.gsfc.nasa.gov/archive/natural/2026/12/12/jpg/epic_1b_20261212004554.jpg'],
- ['epic-png', 'https://epic.gsfc.nasa.gov/archive/natural/2026/12/12/png/epic_1b_20261212004554.png'],
- ['epic-thumb', 'https://epic.gsfc.nasa.gov/archive/natural/2026/12/12/thumbs/epic_1b_20261212004554.jpg'],
- ['mellinger', 'https://alasky.cds.unistra.fr/hips-image-services/hips2fits?hips=CDS%2FP%2FMellinger%2Fcolor&width=800&height=500&fov=40&projection=TAN&coordsys=icrs&ra=83.8&dec=1.0&format=jpg'],
- ['hips-moon', 'https://alasky.cds.unistra.fr/hips-image-services/hips2fits?hips=CDS%2FP%2FDSS2%2Fcolor&width=600&height=400&fov=0.5&projection=TAN&object=NGC%201300&format=jpg']
-];
 var out = document.getElementById('out');
 function line(t) { var d = document.createElement('div'); d.textContent = t; out.appendChild(d); }
-var left = J.length + I.length;
+var left = 0;
+function hold() { left++; }
 function done() { if (--left === 0) { line('DONE'); } }
-J.forEach(function (j) {
-  var t0 = Date.now(), ctl = new AbortController(); setTimeout(function () { ctl.abort(); }, 15000);
-  fetch(j[1], { signal: ctl.signal }).then(function (r) { return r.text().then(function (x) { line(j[0] + ' OK ' + r.status + ' ' + (Date.now() - t0) + 'ms ' + x.slice(0, j[0].indexOf('feed')>=0||j[0].indexOf('sesame')>=0||j[0].indexOf('epic')>=0||j[0]==='mars-raw' ? 1800 : 400).replace(/\s+/g, ' ')); }); })
-    .catch(function (e) { line(j[0] + ' FAIL ' + e.name + ' ' + e.message); }).then(done);
+function img(name, url) {
+  hold();
+  var im = new Image(), t0 = Date.now();
+  im.onload = function () { line(name + ' IMG OK ' + im.naturalWidth + 'x' + im.naturalHeight + ' ' + (Date.now() - t0) + 'ms ' + url); done(); };
+  im.onerror = function () { line(name + ' IMG FAIL ' + url); done(); };
+  im.src = url;
+}
+function txt(name, url, fn) {
+  hold();
+  var ctl = new AbortController(); setTimeout(function () { ctl.abort(); }, 20000);
+  fetch(url, { signal: ctl.signal }).then(function (r) {
+    return r.text().then(function (x) { line(name + ' OK ' + r.status + ' last-modified=' + r.headers.get('last-modified')); if (fn) { fn(x); } });
+  }).catch(function (e) { line(name + ' FAIL ' + e.name + ' ' + e.message); }).then(done);
+}
+function feed(name, url) {
+  txt(name, url, function (x) {
+    var items = x.split('<item>').slice(1);
+    line(name + ' items=' + items.length);
+    items.slice(0, 3).forEach(function (it) {
+      var enc = /<enclosure[^>]*url="([^"]+)"/.exec(it);
+      var t = /<title>([\s\S]*?)<\/title>/.exec(it);
+      line('  ' + (t && t[1]).slice(0, 90) + ' | ' + (enc && enc[1]));
+    });
+    var e0 = /<enclosure[^>]*url="([^"]+)"/.exec(items[0] || '');
+    if (e0) {
+      ['large', 'thumb300y', 'thumb700x', 'publicationjpg', 'wallpaper1', 'original', 'screen'].forEach(function (v) {
+        img(name + '-' + v, e0[1].replace(/\/screen\//, '/' + v + '/'));
+      });
+    }
+    var d0 = /<description>([\s\S]*?)<\/description>/.exec(items[0] || '');
+    line('  desc0: ' + (d0 ? d0[1].slice(0, 700) : ''));
+  });
+}
+feed('webb', 'https://esawebb.org/images/feed/');
+feed('eso', 'https://www.eso.org/public/images/feed/');
+feed('noirlab', 'https://noirlab.edu/public/images/feed/');
+txt('soho-cors', 'https://soho.nascom.nasa.gov/data/realtime/eit_304/1024/latest.jpg');
+txt('soho-c3-cors', 'https://soho.nascom.nasa.gov/data/realtime/c3/1024/latest.jpg');
+txt('soho-hmi-cors', 'https://soho.nascom.nasa.gov/data/realtime/hmi_igr/1024/latest.jpg');
+txt('soho-times', 'https://soho.nascom.nasa.gov/data/realtime/image-times.json', function (x) { line('  ' + x.slice(0, 600)); });
+txt('mars-raw', 'https://mars.nasa.gov/rss/api/?feed=raw_images&category=mars2020&feedtype=json&num=60', function (x) {
+  var o = JSON.parse(x), im = o.images || [];
+  line('  keys: ' + Object.keys(o).join(',') + ' n=' + im.length);
+  if (im[0]) { line('  item keys: ' + Object.keys(im[0]).join(',')); line('  item0: ' + JSON.stringify(im[0]).slice(0, 900)); }
+  var cams = {}; im.forEach(function (i) { var k = (i.camera && i.camera.instrument) + '/' + i.sample_type; cams[k] = (cams[k] || 0) + 1; });
+  line('  cams: ' + JSON.stringify(cams));
 });
-I.forEach(function (j) {
-  var img = new Image(), t0 = Date.now();
-  img.onload = function () { line(j[0] + ' IMG OK ' + img.naturalWidth + 'x' + img.naturalHeight + ' ' + (Date.now() - t0) + 'ms'); done(); };
-  img.onerror = function () { line(j[0] + ' IMG FAIL'); done(); };
-  img.src = j[1];
+txt('mars-raw-mcz', 'https://mars.nasa.gov/rss/api/?feed=raw_images&category=mars2020&feedtype=json&num=30&search=|MCZ_LEFT|MCZ_RIGHT&extended=sample_type::full,', function (x) {
+  var o = JSON.parse(x), im = o.images || [];
+  line('  n=' + im.length + ' ' + im.slice(0, 4).map(function (i) { return i.camera.instrument + ' ' + i.sample_type + ' ' + i.date_taken_utc + ' ' + i.extended.dimension; }).join(' ; '));
 });
+txt('sesame-otype', 'https://cds.unistra.fr/cgi-bin/nph-sesame/-oxp/SNV?M%2013', function (x) { line('  ' + x.replace(/\s+/g, ' ').slice(0, 900)); });
+txt('sesame-bad', 'https://cds.unistra.fr/cgi-bin/nph-sesame/-oxp/SNV?Pillars%20of%20Creation', function (x) { line('  ' + x.replace(/\s+/g, ' ').slice(0, 400)); });
+txt('epic-day', 'https://epic.gsfc.nasa.gov/api/natural', function (x) { var a = JSON.parse(x); line('  n=' + a.length + ' first=' + JSON.stringify(a[0]).slice(0, 500)); });
+var H = 'https://alasky.cds.unistra.fr/hips-image-services/hips2fits?width=600&height=450&projection=TAN&format=jpg';
+img('2mass', H + '&hips=CDS%2FP%2F2MASS%2Fcolor&fov=0.4&ra=250.42&dec=36.46');
+img('wise', H + '&hips=CDS%2FP%2FallWISE%2Fcolor&fov=0.4&ra=250.42&dec=36.46');
+img('galex', H + '&hips=CDS%2FP%2FGALEXGR6_7%2Fcolor&fov=0.4&ra=250.42&dec=36.46');
+img('dss-big', 'https://alasky.cds.unistra.fr/hips-image-services/hips2fits?width=2000&height=1500&projection=TAN&format=jpg&hips=CDS%2FP%2FDSS2%2Fcolor&fov=3.2&ra=10.6847&dec=41.2690');
+img('mellinger-mw', H + '&hips=CDS%2FP%2FMellinger%2Fcolor&fov=60&ra=266.4&dec=-29');
 </script></body></html>
