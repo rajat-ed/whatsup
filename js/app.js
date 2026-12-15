@@ -150,7 +150,6 @@
       return '<a class="cat" href="?browse=' + c.id + '">' + icon(c.id) + '<span class="cat-name">' + esc(c.name) + '</span></a>';
     }).join('');
     renderPicks();
-    renderRecent();
   }
 
   function dayNumber() { var d = new Date(); return Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5); }
@@ -182,32 +181,6 @@
           img.src = best.mediumUrl;
           ph.setAttribute('title', best.title + ' · ' + best.sourceName);
         } else { ph.classList.add('no-img'); }
-      });
-    });
-  }
-
-  var recentList = [];
-  function showRecent(list, note) {
-    recentList = CORE.sortRecords(list, 'latest', NOW_Y);
-    $('recentNote').textContent = note || '';
-    $('recentNote').hidden = !note;
-    $('recentGrid').innerHTML = recentList.map(function (x, i) { return card(x, i, false); }).join('');
-  }
-  // Latest pictures: Astronomy Picture of the Day as published on NASA Science; the APOD service
-  // when the visitor has their own key; otherwise the newest sky images in the NASA library.
-  function renderRecent() {
-    $('recentGrid').innerHTML = skeletons(6);
-    SCIENCE.recent(12).then(function (sr) {
-      if (sr.records && sr.records.length) { showRecent(sr.records.slice(0, 8), ''); return; }
-      var apod = SRC.hasOwnApodKey() ? APOD.recent(8) : Promise.resolve({ records: [] });
-      apod.then(function (r) {
-        if (r.records && r.records.length) { showRecent(r.records, ''); return; }
-        NASA.recent().then(function (n) {
-          var list = (n.records || []).filter(function (x) { return x.cls === 'unstated' || x.cls === 'composite' || x.cls === 'enhanced' || x.cls === 'raw'; });
-          list = CORE.sortRecords(list, 'latest', NOW_Y).slice(0, 8);
-          if (!list.length) { recentList = []; $('recentGrid').innerHTML = ''; showRecent([], 'The image archives are not answering right now. Try again later.'); return; }
-          showRecent(list, 'Astronomy Picture of the Day is not answering, so these are the newest sky images from the NASA library.');
-        });
       });
     });
   }
@@ -799,7 +772,7 @@
       if (e.target === document.body || (e.target.id === 'scrim')) { closeFilters(); }
     });
 
-    // opening cards (results grid and home "recent" strip)
+    // opening cards in the results grid
     $('grid').addEventListener('click', function (e) {
       var c = e.target.closest ? e.target.closest('.card[data-id]') : null;
       if (!c) { return; }
@@ -814,10 +787,6 @@
           if (el) { el.focus(); if (el.scrollIntoView) { try { el.scrollIntoView({ block: 'nearest' }); } catch (x) { el.scrollIntoView(); } } }
         }
       });
-    });
-    $('recentGrid').addEventListener('click', function (e) {
-      var c = e.target.closest ? e.target.closest('.card[data-i]') : null;
-      if (c) { VIEW.open(recentList, +c.getAttribute('data-i'), {}); }
     });
     // broken thumbnails
     document.addEventListener('error', function (e) {

@@ -91,11 +91,9 @@ async function run() {
   check('home: "Designed by Rajat" in footer', /Designed by Rajat/.test(await p.textContent('footer')));
   check('home: 12 category tiles', (await p.$$('.cat')).length === 12);
   check('home: 3 picks', (await p.$$('.pick')).length === 3);
-  await p.waitForSelector('#recentGrid .card:not(.skel)', { timeout: 30000 });
-  check('home: no explanation note above the latest pictures', await p.$eval('#recentNote', function (n) { return n.hidden; }));
+  check('home: no Latest pictures section', !(await p.$('#recentGrid')) && !/Latest pictures|APOD archive/.test(await p.textContent('#v-home')));
   check('home: no Settings button', !(await p.$('#openSettings')));
-  var recentTitles = await p.$$eval('#recentGrid .card-title', function (l) { return l.map(function (x) { return x.textContent; }); });
-  check('home: "Deep Andromeda" (APOD, 7 Dec 2026) is shown', recentTitles.indexOf('Deep Andromeda') === 0, recentTitles.join(' | '));
+  await p.waitForTimeout(1500);
   await p.screenshot({ path: path.join(__dirname, 'shots/desktop-home.png') });
 
   // autocomplete
