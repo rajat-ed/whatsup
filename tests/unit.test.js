@@ -416,5 +416,15 @@ test('"Light-minute definition" and solar-system paths are diagrams', function (
   assert.strictEqual(CORE.classify({ title: 'A view of the solar system showing a line tracing the path of the Lucy spacecraft', description: '' }).cls, 'diagram');
 });
 
+test('"Saturn\'s moon Titan" in a title is about the moon, not Saturn', function () {
+  assert.strictEqual(rr('Six infrared views of Saturn\u2019s moon Titan', '', 'saturn').score, 0.6);
+  assert.strictEqual(rr('Io and Jupiter\'s smaller inner moons', '', 'jupiter').score, 0.6);
+  assert.strictEqual(rr('Saturn Behind the Moon', '', 'saturn').score, 1);
+});
+test('volume layers and briefings are not pictures of the planet', function () {
+  assert.strictEqual(CORE.classify({ title: '1000 Earths fill Jupiter volume (layer 2)', description: '' }).cls, 'diagram');
+  assert.strictEqual(CORE.classify({ title: 'Earth Science Overview Oct 2018 Briefing', description: '' }).cls, 'event');
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
