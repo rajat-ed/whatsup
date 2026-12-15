@@ -736,6 +736,18 @@ test('Commons crops of one agency release collapse to the largest', function () 
   assert.strictEqual(out.length, 2);
   assert.strictEqual(out[0].sourceRecordId, 'b');
 });
+test('a burst of same-titled library frames on one day shows once', function () {
+  var mk = function (id, w) { return { sourceId: 'nasa-ivl', sourceRecordId: id, title: 'Moon Venus Conjunction', sortDate: '2026-05-18', width: w, height: w }; };
+  var out = CORE.dedupe([mk('a', 100), mk('b', 3000), mk('c', 200), { sourceId: 'nasa-ivl', sourceRecordId: 'd', title: 'Moon Venus Conjunction', sortDate: '2026-05-25' }]);
+  assert.strictEqual(out.length, 2);
+  assert.strictEqual(out[0].sourceRecordId, 'b');
+});
+test('microscope and radar-satellite pictures never match a star', function () {
+  assert.strictEqual(CORE.relevance({ title: 'Scanning Electron Microscopic image of pollen grains from sunflower', description: 'castor' }, CAT.BY_ID.castor).score, 0);
+  assert.strictEqual(CORE.relevance({ title: 'capella-insar', description: '' }, CAT.BY_ID.capella).score, 0);
+  var mk = function (id, d) { return { sourceId: 'nasa-science', sourceRecordId: id, title: 'Resolving Mira', sortDate: d }; };
+  assert.strictEqual(CORE.dedupe([mk('a', '2026-07-01'), mk('b', '2026-06-30'), mk('c', '2026-06-29'), mk('d', '2025-01-01')]).length, 2);
+});
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

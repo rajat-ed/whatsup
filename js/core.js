@@ -276,6 +276,10 @@
     if (entry && /^m\d+$/.test(entry.id) && /(?:^|[_\W])(?:vir|viirs|modis)(?:[_\W]|$)/i.test((rec.title || '') + ' ' + (rec.sourceRecordId || ''))) {
       return { score: 0, basis: 'An Earth satellite camera band (VIIRS or MODIS), not a Messier object' };
     }
+    // Lab and Earth-radar pictures that only share a word: pollen under a microscope ("castor"),
+    // a radar satellite called Capella.
+    var lab = /\b(microscop\w*|pollen|insar)\b/i.exec(rec.title || '');
+    if (lab) { return { score: 0, basis: 'A laboratory or Earth-radar picture ("' + lab[0] + '"), not the sky', notSky: true }; }
     var ns = notSky(rec, entry);
     if (ns) { return { score: 0, basis: ns, notSky: true }; }
     if (entry.con) { return constellationRelevance(rec, entry); }
@@ -863,6 +867,7 @@
     return both / (ka.length + kb.length - both);
   }
   function dayNumber(d) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5 : null; }
+  var SAME_SOURCE_BURST = { 'nasa-science': 1, 'nasa-ivl': 1, commons: 1 };
   function nearDuplicates(list, better, also) {
     var keep = list.slice(), gone = {};
     var info = keep.map(function (r) { return { w: titleWords(r.title), d: dayNumber(r.sortDate), a: r.width && r.height ? r.width / r.height : null }; });
@@ -875,7 +880,14 @@
       cand.forEach(function (j) {
         if (j <= i || gone[j] || gone[i]) { return; }
         var y = info[j], ri = keep[i], rj = keep[j];
-        if (ri.sourceId === rj.sourceId || Math.abs(x.d - y.d) > 31) { return; }
+        // The same library often holds a burst of frames, or a page re-filed a day apart, under one title: show one.
+        if (ri.sourceId === rj.sourceId) {
+          if (SAME_SOURCE_BURST[ri.sourceId] && Math.abs(x.d - y.d) <= 3 && normTitle(ri.title) === normTitle(rj.title)) {
+            if ((megapixels(rj) || 0) > (megapixels(ri) || 0)) { gone[i] = 1; } else { gone[j] = 1; }
+          }
+          return;
+        }
+        if (Math.abs(x.d - y.d) > 31) { return; }
         if (x.a && y.a && Math.abs(x.a / y.a - 1) > 0.02) { return; }
         var need = x.a && y.a ? 0.75 : 0.9;
         if (overlap(x.w, y.w) < need) { return; }
