@@ -187,10 +187,12 @@
      pictures of a galaxy or nebula that happens to lie inside its borders ("NGC 3949 in Ursa Major").
      Those are kept apart (inside: true) so the constellation's own results show the star pattern:
      wide-field photos, star charts and sky views. */
-  var DSO_DESIGNATION = /(?:^|[^A-Za-z0-9])(?:NGC|IC|UGC|PGC|MCG|Arp|Abell|ACO|Hickson|HCG|ESO|SDSS|2MASS|WISEA?|Mrk|Markarian|Sh ?2|LDN|LBN|vdB|Barnard|HD|HIP|HR|TOI|Kepler|WASP|GJ|Gliese|Messier|M|Caldwell|TXS|PKS|3C|4C|1ES|WR|SN|GRB|PSR|FRB|XTE|RCW|Gum|Collinder|Trumpler|Westerlund|Melotte|TYC|Cyg X|Sco X|Sgr A)\s?-?\d|(?:^|[^A-Za-z0-9])[A-Z][A-Za-z]{0,5}\s?J?\d{4}[+−-]\d{2,4}/;
+  var DSO_DESIGNATION = /(?:^|[^A-Za-z0-9])(?:NGC|IC|UGC|PGC|MCG|Arp|Abell|ACO|Hickson|HCG|ESO|SDSS|2MASS|WISEA?|Mrk|Markarian|Sh ?2|LDN|LBN|vdB|Barnard|HD|HIP|HR|TOI|Kepler|WASP|GJ|Gliese|Messier|M|Caldwell|TXS|PKS|3C|4C|1ES|WR|SN|GRB|PSR|FRB|XTE|RCW|Gum|Collinder|Trumpler|Westerlund|Melotte|TYC|Cyg X|Sco X|Sgr A|NRAO|OJ|Ton|LkHα|LkHa|HH|IRAS|Ced|DR)\s?-?\d|(?:^|[^A-Za-z0-9])[A-Z][A-Za-z]{0,5}\s?J?\d{4}[+−-]\d{2,4}/;
   var DSO_WORD = /\b(?:galax(?:y|ies)|galactic|nebul(?:a|ae|as|ous|osity)|cluster|quasars?|blazars?|novae?|supernovae?|remnant|deep field|black hole|exoplanets?|planetary|comet|asteroid|meteorite|jets?|pulsar|magnetar|protostars?|protoplanetary|outflow|disk|bubble|pillars?|star[- ]forming|stars? form(?:ing|ation)|star factory|stellar nursery|young(?:,)? (?:sun-like )?stars?|sun-like star|globule|molecular cloud|dwarf|binary|variable star|transient|burst|lens(?:ing)?|triplet|quartet|quintet|sextet|supergiant|red giant|white dwarf|neutron star|spiral|elliptical|gamma[- ]rays?|x-rays?)\b/i;
   // Space telescopes and research instruments: their pictures are of objects, not of the star pattern.
-  var INSTRUMENT = /\b(?:Hubble|HST|Webb|JWST|Chandra|Spitzer|Euclid|Fermi|LAT|XMM|NuSTAR|IXPE|Swift|ALMA|LOFAR|VLT|VLA|MeerKAT|Keck|Subaru|Rubin|Gemini (?:North|South)|telescope|astronomers)\b/;
+  var SPACE_TELESCOPE = /\b(?:Hubble|HST|Webb|JWST|Chandra|Spitzer|Euclid|Fermi|LAT|XMM|NuSTAR|IXPE|Swift|Herschel|Planck|GALEX|NEOWISE)\b/;
+  var INSTRUMENT = /\b(?:ALMA|LOFAR|VLT|VLA|MeerKAT|Keck|Subaru|Rubin|Gemini (?:North|South)|telescope|astronomers)\b/;
+  function instrumentIn(t) { return SPACE_TELESCOPE.test(t) || (INSTRUMENT.test(t) && !LANDSCAPE.test(t)); }
   var PATTERN_WORD = /\b(?:constellations?|asterism|star (?:chart|map|pattern)s?|sky ?(?:chart|map)|night sky|all[- ]sky|stars of|rises?|rising|setting|over (?:the|a|an)|above (?:the|a|an)|skyline|horizon|landscape|time-?lapse)\b/i;
   var LANDSCAPE = /\b(?:over (?:the|a|an)|above (?:the|a|an)|skyline|horizon|landscape|mountains? (?:and|under)|dome|hangar|camp|lake|beach|desert|time-?lapse)\b/i;
   // "in the constellation Aquila" says where something is; it is not a picture of the constellation.
@@ -233,12 +235,14 @@
     var objMember = firstMatch(membersOf(entry, false), title);
     var anyMember = objMember || firstMatch(membersOf(entry, true), title);
     var designation = DSO_DESIGNATION.test(title);
-    var instrument = INSTRUMENT.test(title) && !LANDSCAPE.test(title);
+    var instrument = instrumentIn(title);
     var objectTitle = designation || instrument || DSO_WORD.test(title) || !!objMember;
     var patternTitle = PATTERN_WORD.test(dropWhere(title));
     var firstIsObject = function () {
-      var f = dropWhere(first);
-      return (DSO_DESIGNATION.test(f) || (INSTRUMENT.test(f) && !LANDSCAPE.test(f)) || DSO_WORD.test(f)) && !PATTERN_WORD.test(f);
+      // The opening of the caption (about two sentences) says what the picture is of.
+      var f = dropWhere(first), early = dropWhere(desc.slice(0, 320));
+      // A nebula word in the second sentence is weaker evidence: wide-field sky photos mention them too.
+      return (DSO_DESIGNATION.test(early) || instrumentIn(early) || DSO_WORD.test(f) || (!named && DSO_WORD.test(early))) && !PATTERN_WORD.test(f);
     };
     var mentioned = function () { return !!named || !!firstMatch(names, kw + ' ' + desc); };
     var inside = function (what) { return { score: 0.6, basis: 'An object inside ' + entry.n + (what ? ' (' + what + ')' : ''), inside: true }; };
