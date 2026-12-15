@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Results audit · What's up?</title>
+<meta name="robots" content="noindex">
+<style>body{font:13px/1.4 monospace;background:#fff;color:#111;margin:12px}pre{white-space:pre-wrap}</style>
+</head>
+<body>
+<p>Developer check: the first results each catalogue entry would show, live from the sources. Use ?from=0&amp;to=20 to pick entries, &amp;cat=constellations for one category.</p>
+<pre id="out">Running…</pre>
+<script src="../js/config.js"></script>
+<script src="../js/catalog.js"></script>
+<script src="../js/core.js"></script>
+<script src="../js/sources.js"></script>
+<script>
+(function () {
+  'use strict';
+  var CORE = window.AK_CORE, SRC = window.AK_SOURCES, CAT = window.AK_CATALOG;
+  var p = new URLSearchParams(location.search);
+  var list = CAT.ENTRIES.filter(function (e) { return !p.get('cat') || e.c === p.get('cat'); });
+  if (p.get('ids')) { var want = p.get('ids').split(','); list = list.filter(function (e) { return want.indexOf(e.id) >= 0; }); }
+  list = list.slice(+(p.get('from') || 0), p.get('to') ? +p.get('to') : undefined);
+  var N = +(p.get('n') || 8), Y = new Date().getFullYear();
+  var out = document.getElementById('out'), lines = [];
+  function terms(e) { return (e.q && e.q.length ? e.q : [e.n]).slice(0, 3); }
+  function one(e) {
+    var reqs = [SRC.byId['nasa-science'].search(e), SRC.byId.commons.search(e)];
+    terms(e).forEach(function (t) { reqs.push(SRC.byId['nasa-ivl'].page(t, { from: Y - 6, to: Y }, 1)); });
+    return Promise.all(reqs).then(function (all) {
+      var recs = [], errs = [];
+      all.forEach(function (r) { if (r.error) { errs.push(r.error); } recs = recs.concat(r.records || []); });
+      recs = CORE.dedupe(recs);
+      recs.forEach(function (r) { var rel = CORE.relevance(r, e); r.relevance = rel.score; r.inside = !!rel.inside; });
+      var shown = recs.filter(function (r) { return r.relevance >= 0.5 && !r.inside && r.cls !== 'illustration' && r.cls !== 'event'; });
+      var inside = recs.filter(function (r) { return r.inside && r.relevance >= 0.5; }).length;
+      shown = CORE.sortRecords(shown, 'latest', Y);
+      var L = ['## ' + e.id + ' | ' + e.n + ' | ' + e.c + ' | shown ' + shown.length + (inside ? ' | inside ' + inside : '') + (errs.length ? ' | ERR ' + errs.length : '')];
+      shown.slice(0, N).forEach(function (r) { L.push('  ' + r.sourceShort + ' ' + (r.sortDate || '?') + ' ' + String(r.title).slice(0, 80)); });
+      return L.join('\n');
+    }, function (err) { return '## ' + e.id + ' FAILED ' + err; });
+  }
+  var i = 0;
+  function next() {
+    if (i >= list.length) { out.textContent = lines.join('\n') + '\nDONE ' + list.length; return; }
+    var e = list[i++];
+    one(e).then(function (txt) { lines.push(txt); out.textContent = lines.join('\n') + '\n… ' + i + '/' + list.length; next(); });
+  }
+  next();
+})();
+</script>
+</body>
+</html>
