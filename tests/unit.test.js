@@ -750,6 +750,8 @@ test('microscope and radar-satellite pictures never match a star', function () {
 });
 test('audit round: flare classes, namesakes and rotated copies', function () {
   assert.strictEqual(CORE.relevance({ title: 'SOHO view of M9 flare.Credit: SOHO/ESA & NASA' }, CAT.BY_ID.m9).score, 0);
+  assert.strictEqual(CORE.relevance({ title: 'Butte \u2018M9a\u2019 in \u2018Murray Buttes\u2019 on Mars' }, CAT.BY_ID.m9).score, 0);
+  assert.strictEqual(CORE.relevance({ title: 'Messier 9 Close-up' }, CAT.BY_ID.m9).score, 1);
   assert(CORE.relevance({ title: 'ISS075-E-104086 - View of Chile - Northern Patagonian Ice Field - Cerro Hyades' }, CAT.BY_ID.hyades).score <= 0.2);
   assert(CORE.relevance({ title: 'Double Cluster NGC 1850' }, CAT.BY_ID.doublecluster).score <= 0.2);
   assert(CORE.relevance({ title: 'Photo of the constellation Leo Minor produced by NOIRLab' }, CAT.BY_ID.c_leo).score <= 0.2);

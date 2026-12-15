@@ -276,9 +276,9 @@
     if (entry && /^m\d+$/.test(entry.id) && /(?:^|[_\W])(?:vir|viirs|modis)(?:[_\W]|$)/i.test((rec.title || '') + ' ' + (rec.sourceRecordId || ''))) {
       return { score: 0, basis: 'An Earth satellite camera band (VIIRS or MODIS), not a Messier object' };
     }
-    // Solar flares are graded M1 to M9 ("SOHO view of M9 flare").
-    if (entry && /^m\d+$/.test(entry.id) && /\b(flares?|solar|soho|sunspots?)\b/i.test(rec.title || '')) {
-      return { score: 0, basis: 'A solar flare class, not a Messier object' };
+    // Solar flares are graded M1 to M9 ("SOHO view of M9 flare"); Mars landforms get labels like "M9a".
+    if (entry && /^m\d+$/.test(entry.id) && /\b(flares?|solar|soho|sunspots?|mars|martian|buttes?)\b/i.test(rec.title || '')) {
+      return { score: 0, basis: 'A solar flare class or a Mars landform label, not a Messier object' };
     }
     // Lab and Earth-radar pictures that only share a word: pollen under a microscope ("castor"),
     // a radar satellite called Capella.
