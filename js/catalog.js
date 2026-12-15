@@ -74,14 +74,14 @@
   add('ganymede', 'Ganymede', 'moons', 'Jupiter III', 'Largest moon in the solar system, bigger than Mercury.', 'Bright grooved terrain beside dark, older regions.');
   add('callisto', 'Callisto', 'moons', 'Jupiter IV', 'Heavily cratered moon of Jupiter.', 'Valhalla, a huge multi-ring impact basin.');
   add('titan', 'Titan', 'moons', 'Saturn VI', 'Saturn\'s largest moon, with a thick orange haze and methane lakes.', 'Lakes near the north pole in radar images, and the Huygens probe\'s surface view.',
-    { x: ['Titan rocket', 'Titan II', 'Titan III', 'Titan IV', 'Titan-Centaur', 'Gemini-Titan'] });
+    { x: ['Titan rocket', 'Titan II', 'Titan III', 'Titan IV', 'Titan-Centaur', 'Gemini-Titan', 'DragonCam'] });
   add('enceladus', 'Enceladus', 'moons', 'Saturn II', 'Small icy moon of Saturn that sprays water into space.', 'Jets from the "tiger stripe" cracks near the south pole.');
   add('mimas', 'Mimas', 'moons', 'Saturn I', 'Small moon of Saturn with one giant crater.', 'Herschel Crater, which makes Mimas look like a "Death Star".');
   add('iapetus', 'Iapetus', 'moons', 'Saturn VIII', 'Two-toned moon of Saturn.', 'One side dark, one side bright, and a ridge along its equator.');
   add('rhea', 'Rhea', 'moons', 'Saturn V', 'Saturn\'s second-largest moon.', 'Bright wispy cliffs and old craters.');
   add('dione', 'Dione', 'moons', 'Saturn IV', 'Icy moon of Saturn.', 'Bright ice cliffs and views with Saturn\'s rings behind it.');
   add('hyperion', 'Hyperion', 'moons', 'Saturn VII', 'Spongy-looking, tumbling moon of Saturn.', 'Deep, sharp-edged craters that look like a sponge.',
-    { x: ['Landsat', 'EO-1', 'Earth Observing'] });
+    { x: ['Landsat', 'EO-1', 'Earth Observing', 'supercluster', 'proto-supercluster', 'galaxies'] });
   add('miranda', 'Miranda', 'moons', 'Uranus V', 'Small moon of Uranus with a patchwork surface.', 'Verona Rupes, one of the tallest cliffs in the solar system.');
   add('triton', 'Triton', 'moons', 'Neptune I', 'Neptune\'s largest moon, orbiting backwards.', 'Pink nitrogen ice and dark streaks from geysers, seen by Voyager 2.',
     { x: ['buoy', 'bouy', 'El Nino', 'El Niño', 'Pacific Ocean'] });
@@ -89,7 +89,7 @@
 
   /* ---------- Sun and stars ---------- */
   add('sun', 'Sun', 'stars', 'the Sun|Sol', 'Our star, observed every day by solar observatories.', 'Sunspots, solar flares, prominences, and coronal loops in ultraviolet.',
-    { q: ['Sun', 'solar flare', 'solar prominence'], x: ['sunrise', 'sunset', 'sunshade', 'sunshield', 'Sun-Earth Day', 'noctilucent'] });
+    { q: ['Sun', 'solar flare', 'solar prominence'], x: ['sunrise', 'sunset', 'sunshade', 'sunshield', 'Sun-Earth Day', 'noctilucent', 'glint', 'sunglint', 'sun glint'] });
   add('sirius', 'Sirius', 'stars', 'Alpha Canis Majoris|Dog Star|Sirius A', 'Brightest star in the night sky, with a white-dwarf companion.', 'Sirius B, the faint white dwarf beside the bright star.', { k: 'canismajor' });
   add('betelgeuse', 'Betelgeuse', 'stars', 'Alpha Orionis', 'Red supergiant in Orion that dimmed sharply in 2019–2020.', 'The red glow of a dying giant star and the dust it sheds.', { k: 'orion' });
   add('rigel', 'Rigel', 'stars', 'Beta Orionis', 'Blue supergiant marking Orion\'s foot.', 'Nearby reflection nebulae such as the Witch Head Nebula.', { k: 'orion' });
@@ -182,9 +182,11 @@
   add('m20', 'Trifid Nebula', 'nebulae', 'M20|Messier 20|NGC 6514', 'Nebula split into three lobes by dark dust.', 'Red emission gas beside blue reflection nebula.', { q: ['Trifid Nebula', 'M20'], k: 'sagittarius' });
   add('southernring', 'Southern Ring Nebula', 'nebulae', 'NGC 3132|Eight-Burst Nebula', 'Planetary nebula imaged by Webb in 2022.', 'The second, dusty star at the centre.');
   add('tarantula', 'Tarantula Nebula', 'nebulae', '30 Doradus|NGC 2070|30 Dor', 'Brightest star-forming region in the Local Group, in the Large Magellanic Cloud.', 'The young cluster R136 and its cavity.');
-  add('butterfly', 'Butterfly Nebula', 'nebulae', 'NGC 6302|Bug Nebula', 'Planetary nebula with two wing-like lobes.', 'The wings and the dark dust band at the waist.');
+  add('butterfly', 'Butterfly Nebula', 'nebulae', 'NGC 6302|Bug Nebula', 'Planetary nebula with two wing-like lobes.', 'The wings and the dark dust band at the waist.',
+    { x: ['IC 1318', 'Gamma Cygni', 'Sadr', 'M2-9', 'Minkowski 2-9', 'Twin Jet', 'Wings of a Butterfly'] });
   add('veil', 'Veil Nebula', 'nebulae', 'Cygnus Loop|NGC 6960|NGC 6992', 'Remains of a supernova in Cygnus.', 'Thin, lace-like filaments.', { k: 'cygnus' });
-  add('rosette', 'Rosette Nebula', 'nebulae', 'NGC 2237|Caldwell 49', 'Rose-shaped star-forming region in Monoceros.', 'The hollow centre carved out by hot young stars.');
+  add('rosette', 'Rosette Nebula', 'nebulae', 'NGC 2237|Caldwell 49', 'Rose-shaped star-forming region in Monoceros.', 'The hollow centre carved out by hot young stars.',
+    { x: ['Little Rosette', 'Sh2-170', 'Sh 2-170'] });
   add('m17', 'Omega Nebula', 'nebulae', 'M17|Messier 17|Swan Nebula|NGC 6618', 'Bright star-forming region in Sagittarius.', 'Ridges of gas lit by young massive stars.', { q: ['Omega Nebula', 'M17'], k: 'sagittarius' });
   add('m27', 'Dumbbell Nebula', 'nebulae', 'M27|Messier 27|NGC 6853', 'Bright planetary nebula in Vulpecula.', 'The hourglass shape and knots in the gas.', { q: ['Dumbbell Nebula', 'M27'] });
   add('casa', 'Cassiopeia A', 'nebulae', 'Cas A|3C 461', 'Young supernova remnant, about 340 years old.', 'Expanding shell in X-ray and the "Green Monster" in Webb\'s image.', { k: 'cassiopeia' });

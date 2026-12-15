@@ -519,6 +519,48 @@ test('rockets named Saturn and Jupiter are not the planets', function () {
   assert(rr('Jupiter-C missile launch', '', 'jupiter').score < 0.5);
   assert.strictEqual(rr('Saturn’s rings from Cassini', '', 'saturn').score, 1);
 });
+test('briefing slides, solar-system views and layered graphics', function () {
+  assert.strictEqual(CORE.classify({ title: 'Earth Science Overview Oct 2018 Briefing', description: 'This visualization shows global sea surface temperature.' }).cls, 'event');
+  assert.strictEqual(rr('View of the Solar System, showing the Sun, Jupiter and Saturn', '', 'saturn').score, 0.6);
+  var out = CORE.dedupe([1, 2, 3].map(function (n) { return { sourceId: 'nasa-science', sourceRecordId: String(n), title: '1000 Earths fill Jupiter volume (layer ' + n + ')' }; }));
+  assert.strictEqual(out.length, 1);
+});
+test('moon results: a supercluster, fictional craft and size comparisons', function () {
+  assert(rr('Hyperion: Largest Known Galaxy Proto-Supercluster', '', 'hyperion').score < 0.5);
+  assert.strictEqual(rr('Saturn’s Hyperion in Natural Color', '', 'hyperion').score, 1);
+  assert.strictEqual(CORE.classify({ title: 'A small, fictional spacecraft approaches Enceladus from afar', description: '' }).cls, 'illustration');
+  assert.strictEqual(CORE.classify({ title: 'Mimas compared to Japan and Korea', description: '' }).cls, 'diagram');
+});
+test('star results: a surname, a centre photo number and sun glint', function () {
+  assert(rr('Lightcube CubeSat', 'Principal Investigator Jaime Sanchez de la Vega holds the CubeSat prior to integration.', 'vega').score < 0.5);
+  assert(rr('Vega Webb Compass Image', '', 'vega').score === 1);
+  assert.strictEqual(CORE.classify({ title: 'jsc2023e010189', description: 'jsc2023e010189 (12/13/2022) --- Lightcube Principal Investigator holds the CubeSat prior to integration.' }).cls, 'event');
+  assert.notStrictEqual(CORE.classify({ title: 'iss073e0123456', description: 'City lights of Europe at night.' }).cls, 'event');
+  assert(rr('The Sun’s glint beams off a partly cloudy Indian Ocean', '', 'sun').score < 0.5);
+});
+test('small-body results: pictures taken by the Psyche craft, music videos, a shipment', function () {
+  assert(rr('Crescent Mars Psyche', '', 'psyche').score < 0.5);
+  assert(rr('NASA’s Psyche Images Earth and Moon (PIA26569)', '', 'psyche').score < 0.5);
+  assert.strictEqual(CORE.classify({ title: '“The Secrets of the Asteroid Bennu Sample”Music', description: '' }).cls, 'event');
+  assert.strictEqual(CORE.classify({ title: 'NASA scientist Heather Graham receives a shipment of asteroid Ryugu samples', description: '' }).cls, 'event');
+});
+test('nebula and galaxy results: sound albums, videos, posters, look-alike names', function () {
+  ['Sonified: Eagle Nebula Pillars', 'New Album of Baby Star Sounds Shared by NASA\'s Chandra (M82 Infrared)', 'Narrated Tour of Carina Nebula Complex (1532287)',
+   '2026-208 Roman FLO Target 6 Orion Nebula: Test Video 2', 'Helix Nebula Mini Poster', 'A flower from WISE – NGC 2237 – Mobile Wallpaper'].forEach(function (t) {
+    assert.strictEqual(CORE.classify({ title: t, description: '' }).cls, 'event', t);
+  });
+  assert.notStrictEqual(CORE.classify({ title: 'The Carina Nebula', description: 'Webb image of the Carina Nebula.' }).cls, 'event');
+  assert(rr('IC 1318 - Butterfly Nebula - Gamma Cygni Nebula', '', 'butterfly').score < 0.5);
+  assert(rr('M2-9: Wings of a Butterfly Nebula', '', 'butterfly').score < 0.5);
+  assert.strictEqual(rr('Planetary Nebula NGC 6302, the Butterfly Nebula', '', 'butterfly').score, 1);
+  assert(rr('Sh2-170 – The Little Rosette Nebula in SHO', '', 'rosette').score < 0.5);
+});
+test('a chart titled for one constellation is not a result for its neighbours', function () {
+  var r = cr('Perseus Constellation Location', 'Sky chart showing Perseus between Cassiopeia and Andromeda.', 'c_cassiopeia');
+  assert(r.score <= 0.4, r.basis);
+  assert(cr('Perseus Constellation Location', 'Sky chart showing Perseus between Cassiopeia and Andromeda.', 'c_perseus').score >= 0.9);
+  assert(cr('The constellations Orion and Canis Major photographed above Lone Rock', '', 'c_canismajor').score === 1);
+});
 test('star atlas engravings still count for constellations', function () {
   assert(cr('Orion, from Uranometria (1603), engraving', '', 'c_orion').score > 0);
   assert.strictEqual(cr('Orion the hunter, Greek mythology, oil on canvas', '', 'c_orion').score, 0);

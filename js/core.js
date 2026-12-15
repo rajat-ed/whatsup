@@ -173,7 +173,8 @@
     jewelbox: /\b(?:Little Jewel Box|(?:a )?Stellar Jewel Box|Jewel Box Sun|NGC ?290|NGC ?3293)\b/gi,
     // NASA's CERES instrument and its COVE ocean site measure Earth's energy budget.
     ceres: /\bCERES\b|\bCOVE\b|\bClouds and (?:the )?Earth['’]s Radiant Energy System\b/g,
-    psyche: /\b(?:NASA['’]s )?Psyche(?:['’]s)? (?:spacecraft|mission|team|probe|imagers?|launch)\b/gi,
+    // The Psyche spacecraft reaches the asteroid in 2029; until then its pictures are of Earth, Mars and stars.
+    psyche: /\b(?:NASA['’]s )?Psyche(?:['’]s)? (?:spacecraft|mission|team|probe|imagers?|launch|images|captures|views|sees|spots|snaps|orbital operations)\b|\b(?:Crescent )?(?:Mars|Earth|Moon) Psyche\b/gi,
     titan: /\b(?:Titan (?:rocket|II|III|IV|booster)|Gemini-Titan|Titan-Centaur)\b/gi,
     jupiter: /\b(?:Jupiter[- ](?:like|sized?|mass(?:es)?)|(?:times|than) (?:the mass of )?Jupiter|hot Jupiters?|Jupiter masses|Jupiter[- ]C|Jupiter (?:rocket|missile|IRBM))\b/gi,
     // The Saturn V and Saturn IB rockets fill NASA's Apollo archive.
@@ -195,6 +196,17 @@
       });
     });
     longerCache[entry.id] = out;
+    return out;
+  }
+  var personCache = {};
+  function personNames(entry) {
+    if (personCache[entry.id]) { return personCache[entry.id]; }
+    var out = [];
+    matchTerms(entry).forEach(function (t) {
+      if (!/^[A-Z][a-z]+$/.test(t)) { return; }
+      out.push(new RegExp('\\b(?:de la|de los|de las|del|de|van der|van den|van de|van|von|da|di|dos|du|le)\\s+' + t + '\\b|\\b[A-Z][a-z]+-' + t + '\\b|\\b' + t + '-[A-Z][a-z]+\\b', 'g'));
+    });
+    personCache[entry.id] = out;
     return out;
   }
   // Titles that name an object without its catalogue name: "EHT image of the M87 black hole" is M87*.
@@ -241,6 +253,8 @@
     if (yard) { title = title.replace(yard, ' '); desc = desc.replace(yard, ' '); kw = kw.replace(yard, ' '); }
     // "Southern Ring Nebula" is another object, not the Ring Nebula.
     longerNames(entry).forEach(function (re) { title = title.replace(re, ' '); desc = desc.replace(re, ' '); kw = kw.replace(re, ' '); });
+    // A person's surname is not the star: "Jaime Sanchez de la Vega", "Collado-Vega".
+    personNames(entry).forEach(function (re) { title = title.replace(re, ' '); desc = desc.replace(re, ' '); kw = kw.replace(re, ' '); });
     var early = desc.slice(0, 320);
     var terms = matchTerms(entry);
     if (entry.freeText) {
@@ -288,7 +302,7 @@
     return excluded(rec, entry, res);
   }
   var BODY_RE = /\b(?:Mercury|Venus|Earth|Mars|Jupiter|Saturn|Uranus|Neptune|Pluto|Ceres|Eris|Haumea|Makemake|Sedna|Chiron)\b/g;
-  var GROUP_RE = /\b(?:(?:\d|eight|nine) planets|planets plus|the planets of|solar system planets|planetary lineup|planet parade|family portrait)\b/i;
+  var GROUP_RE = /\b(?:(?:\d|eight|nine) planets|planets plus|the planets of|solar system planets|planetary lineup|planet parade|family portrait|view of the (?:inner |outer |whole )?solar system|solar system,? showing)\b/i;
   function distinctBodies(text, entry) {
     var seen = {};
     (String(text).match(BODY_RE) || []).forEach(function (b) { if (b.toLowerCase() !== entry.n.toLowerCase()) { seen[b.toLowerCase()] = 1; } });
@@ -358,6 +372,23 @@
     for (var i = 0; i < list.length; i++) { if (termRegex(list[i]).test(text)) { return list[i]; } }
     return null;
   }
+  var conList = null;
+  function otherConstellationIn(title, entry) {
+    if (!title) { return null; }
+    if (!conList) {
+      conList = [];
+      ((CAT && CAT.ENTRIES) || []).forEach(function (o) {
+        if (!o.con) { return; }
+        [o.n].concat(o.a || []).forEach(function (name) {
+          if (name && (name.length >= 4 || name === 'Leo')) { conList.push({ id: o.id, n: o.n, re: termRegex(name) }); }
+        });
+      });
+    }
+    for (var i = 0; i < conList.length; i++) {
+      if (conList[i].id !== entry.id && conList[i].re.test(title)) { return conList[i].n; }
+    }
+    return null;
+  }
   function constellationRelevance(rec, entry) {
     var title = rec.title || '';
     var kw = (rec.keywords || []).join(' | ');
@@ -400,6 +431,9 @@
       } else if (firstMatch(names, desc)) {
         res = { score: 0.3, basis: 'Mentioned later in the description' };
       }
+      // "Perseus Constellation Location" names Cassiopeia only as a neighbour on the chart.
+      var oc = res.score > 0.4 ? otherConstellationIn(title, entry) : null;
+      if (oc) { res = { score: 0.4, basis: 'Titled as a picture of ' + oc }; }
     }
     return excluded(rec, entry, res);
   }
@@ -417,9 +451,9 @@
   // Image type. Decided only from words in the title, the first sentence of the
   // description, or the 508 (accessibility) description. Otherwise "not stated".
   var CLASS_RULES = [
-    { id: 'illustration', re: /\bartist['’]?s? (?:concept|conception|impression|rendering|illustration|depiction)|\billustration\b|\billustrated\b|\bconcept art\b|\bartwork\b|\brendering\b|\banimation still\b|\bartist concept\b|\(artist/i },
+    { id: 'illustration', re: /\bartist['’]?s? (?:concept|conception|impression|rendering|illustration|depiction)|\billustration\b|\billustrated\b|\bconcept art\b|\bfictional\b|\bartwork\b|\brendering\b|\banimation still\b|\bartist concept\b|\(artist/i },
     { id: 'simulation', re: /\bsimulat(?:ion|ed)\b|\banimation\b|\bcomputer[- ]generated\b|\bcomputer model\b|\bvisualization\b|\bvisualisation\b|\bmodel(?:ed|led)? (?:of|showing)\b/i },
-    { id: 'diagram', re: /\b(?:this|the) (?:graphic|chart|diagram|infographic|plot|graph|map) (?:shows|illustrates|depicts|compares)|\bdiagram\b|\binfographic\b|\bspectrum\b|\btransmission spectrum\b|\b(?:light-(?:second|minute|hour|year)|astronomical unit) definition\b|\bline tracing\b|\bpath of the\b|\b(?:view|map) of the (?:inner |outer |whole )?solar system\b|\bsolar system (?:with a glowing sun|showing)\b|\bto scale\b|\bsize comparison\b|\borbit(?:al)? (?:diagram|path|plot)\b|\b\d{4} [A-Z]{2}\d* orbit\b|^[^.]{0,40}\borbit$|\(layer \d+\)|\bstatic layer\b|\bfill [A-Za-z]+ volume\b/i },
+    { id: 'diagram', re: /\b(?:this|the) (?:graphic|chart|diagram|infographic|plot|graph|map) (?:shows|illustrates|depicts|compares)|\bdiagram\b|\binfographic\b|\bspectrum\b|\btransmission spectrum\b|\b(?:light-(?:second|minute|hour|year)|astronomical unit) definition\b|\bline tracing\b|\bpath of the\b|\b(?:view|map) of the (?:inner |outer |whole )?solar system\b|\bsolar system (?:with a glowing sun|showing)\b|\bto scale\b|\bsize comparison\b|\b(?:size )?compared (?:to|with) (?:Earth|Japan|Korea|the United States|[A-Z][a-z]+ and [A-Z][a-z]+)\b|\borbit(?:al)? (?:diagram|path|plot)\b|\b\d{4} [A-Z]{2}\d* orbit\b|^[^.]{0,40}\borbit$|\(layer \d+\)|\bstatic layer\b|\bfill [A-Za-z]+ volume\b/i },
     { id: 'composite', re: /\bcomposite\b|\bmosaic\b|\bcombin(?:es|ed|ing) (?:data|images|observations)|\bstitched\b|\bmulti-?wavelength\b/i },
     { id: 'enhanced', re: /\bfalse[- ]colou?r\b|\benhanced[- ]colou?r\b|\bcolou?rized\b|\brepresentative colou?r\b|\bcolou?r[- ]enhanced\b|\bcolou?r-coded\b|\bexaggerated colou?r\b/i },
     { id: 'raw', re: /\braw image\b|\bunprocessed\b/i }
@@ -452,6 +486,9 @@
 
   var EVENT_RE = /\b(?:astronauts?|press conference|news conference|briefing|ceremony|employees|engineers? (?:and|work|inspect)|technicians?|clean ?room|test stand|launch pad|liftoff|lifts off|rollout|mock-?up|the media and guests|is seen on (?:a|the) screen|on display|exhibit|audience|attendees|speaks|speaking|unveils|signing|visitors|panel discussion|town hall|award|students|interns?|workshop|employee|crew members?|spacesuit|integration and testing|vibration test|acoustic test)\b/i;
   var HARDWARE_RE = /\b(?:technicians?|engineers?|clean ?room|test stand|launch pad|liftoff|lifts off|rollout|mock-?up|integration and testing|vibration test|thermal vacuum|acoustic test|assembly|assembled|being prepared|prepare[sd]?|shipping|unboxing|installed|installation|crane|team members|press kit|logo|mission patch|briefing|press release graphic|thumbnail|recap|boarding[- ]pass|send your name|poem|gives an overview|interview|webinar|video slate|slate image|title card|celebrating|exploring space together|b-?roll|hot fire|stowed|logos|discuss(?:es|ing)?|launch coverage|roll ?out|lift-?off)\b/i;
+  var CENTER_ID_RE = /^(?:jsc|ksc|kls|afrc|grc|msfc|larc|arc|hq|nhq|gsfc|ssc|wstf|maf)[-_]?\d{2,4}[a-z]{0,2}[-_]?\d+[a-z]?$/i;
+  var SKY_WORD_RE = /\b(?:telescope|nebula|galaxy|galaxies|planet|moon|comet|asteroid|stars?|sun|solar|eclipse|aurora|sky|Earth|Mars|Jupiter|Saturn|Venus|Mercury)\b/i;
+  var PROMO_RE = /\b(?:briefing|press kit|logos?|mission patch|thumbnail|recap|boarding[- ]pass|send your name|poem|webinar|interview|video slate|slate image|title card|b-?roll|launch coverage|press release graphic|music|song|playlist|sonifi\w*|sounds|album|narrated|test video|this video|poster|wallpaper|celebrating|receives? a shipment|shipment)\b/i;
   var EVENT_CENTERS = { HQ: 1, KSC: 1, JSC: 1, AFRC: 1, GRC: 1, LARC: 1, MSFC: 1, SSC: 1, ARC: 1, WSTF: 1, MAF: 1 };
 
   function classify(rec) {
@@ -459,6 +496,9 @@
     var first = firstSentence(rec.description || '');
     var d508 = rec.description508 || '';
     var hay = title + ' \n ' + first + ' \n ' + d508;
+    // A title that names a briefing slide, a logo or a promo is that, whatever the caption says.
+    var promo = PROMO_RE.exec(title);
+    if (promo) { return { cls: 'event', basis: 'Title says "' + promo[0] + '": a slide, logo or promo, not a picture of the sky' }; }
     for (var i = 0; i < CLASS_RULES.length; i++) {
       var m = CLASS_RULES[i].re.exec(hay);
       if (m) {
@@ -471,6 +511,11 @@
     for (var j = 0; j < SELF_RULES.length; j++) {
       var m2 = SELF_RULES[j].re.exec(rest);
       if (m2) { return { cls: SELF_RULES[j].id, basis: 'Source text says "' + m2[0].trim() + '"' }; }
+    }
+    // A bare NASA centre photo number ("jsc2023e010189") is a photo of people or hardware
+    // unless its caption opens on something in the sky.
+    if (CENTER_ID_RE.test(title.trim()) && !SKY_WORD_RE.test(first)) {
+      return { cls: 'event', basis: 'A NASA centre photo number with no sky object in the caption' };
     }
     var hw = HARDWARE_RE.exec(title);
     if (hw) { return { cls: 'event', basis: 'Title says "' + hw[0] + '": a photo of hardware or people, not of the sky' }; }
@@ -666,6 +711,15 @@
       } else { out.push(r); }
       keys.forEach(function (k) { if (!byKey[k]) { byKey[k] = r; } });
     });
+    // "X (layer 2)", "X (layer 3)"... are parts of one layered graphic: keep the first.
+    var layers = {};
+    out = out.filter(function (r) {
+      if (!LAYER_RE.test(r.title || '')) { return true; }
+      var k = normTitle(String(r.title).replace(LAYER_RE, ''));
+      if (layers[k]) { return false; }
+      layers[k] = 1;
+      return true;
+    });
     // "X – Mobile Wallpaper" and "X – Desktop Wallpaper" are crops of X: keep one picture.
     var seen = {};
     out.forEach(function (r) { if (!WALLPAPER_RE.test(r.title || '')) { seen[normTitle(r.title)] = 1; } });
@@ -677,6 +731,7 @@
       return true;
     });
   }
+  var LAYER_RE = /\s*\(layer \d+\)\s*$/i;
   var WALLPAPER_RE = /\s*[–—-]\s*(?:mobile|desktop|phone|tablet|zoom|4k)?\s*(?:wallpaper|background)s?\s*$/i;
 
   root.AK_CORE = {
