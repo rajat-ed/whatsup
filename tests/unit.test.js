@@ -218,6 +218,20 @@ test('NASA Science: a file name used as a title is replaced by the caption\'s fi
   var r3 = SCI.normalize({ id: 11, title: { rendered: 'Listen to the Universe Key Art' }, source_url: 'https://assets.science.nasa.gov/c.jpg', mime_type: 'image/jpeg', media_details: { width: 1920, height: 1080 } });
   assert.strictEqual(r3.title, 'Listen to the Universe Key Art');
 });
+test('NASA Science: a heading glued to its caption becomes the title, and size copies are dropped', function () {
+  var mk = function (id, w, cap) { return SCI.normalize({ id: id, date_gmt: '2026-10-07T10:00:00', title: { rendered: 'STScI-J-p2022a-f-' + w + 'x1080_print.jpg' }, caption: { rendered: '<p>' + cap + '</p>' },
+    source_url: 'https://assets.science.nasa.gov/s' + id + '.jpg', mime_type: 'image/jpeg', media_details: { width: w, height: 1080 } }); };
+  var a = mk(20, 1920, 'Webb NIRCam ImageThe Pillars of Creation are set off in a kaleidoscope of color.');
+  var b = mk(21, 3840, 'Webb NIRCam ImageThe Pillars of Creation are set off in a kaleidoscope of color.');
+  var c = mk(22, 1920, 'Hubble and Webb Images Side by SideNASA’s Hubble Space Telescope made the pillars famous.');
+  assert.strictEqual(a.title, 'Webb NIRCam Image');
+  assert.strictEqual(c.title, 'Hubble and Webb Images Side by Side');
+  var kept = SCI.dropSizeCopies([a, b, c]);
+  assert.strictEqual(kept.length, 2);
+  assert.strictEqual(kept[0].width, 3840);
+  var d = SCI.normalize({ id: 23, title: { rendered: 'STScI-01GGF8H15VZ09MET9HFBRQX4S3' }, caption: { rendered: '<p>JunoCam view of Jupiter. More text.</p>' }, source_url: 'https://assets.science.nasa.gov/j.jpg', mime_type: 'image/jpeg', media_details: { width: 1920, height: 1080 } });
+  assert.strictEqual(d.title, 'JunoCam view of Jupiter');
+});
 test('NASA Science: a credit written in the caption is used when the credit field is empty', function () {
   var r = SCI.normalize({ id: 12, title: { rendered: 'Pillars' }, caption: { rendered: '<p>Pillars in M16. Credit: NASA, ESA, CSA, STScI</p>' },
     source_url: 'https://assets.science.nasa.gov/d.jpg', mime_type: 'image/jpeg', media_details: { width: 1920, height: 1080 } });

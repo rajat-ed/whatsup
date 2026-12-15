@@ -334,6 +334,9 @@
   function titleFromText(txt) {
     txt = String(txt || '').replace(/^(Image|Photo)\s*(credit|copyright)[^.]*\.\s*/i, '').trim();
     if (!txt) { return null; }
+    // A heading glued to the text that follows it ("Webb NIRCam ImageThe Pillars of Creation are…").
+    var glued = /^([^\n.!?]{6,70}?[a-z]{3})(?=[A-Z])/.exec(txt);
+    if (glued && /\s/.test(glued[1])) { return glued[1].trim(); }
     var m1 = /^[\s\S]*?[.!?](?=\s|$)/.exec(txt); var first = (m1 ? m1[0] : txt).replace(/[.!?]+$/, '').trim();
     if (first.length >= 8 && first.length <= 80) { return first; }
     var clause = first.split(/[,;:–—]\s/)[0].trim();
@@ -504,8 +507,19 @@
         groups.forEach(function (g) { g.forEach(function (r) { ms = Math.max(ms, r.ms || 0); if (r.error) { err = r.error; kind = r.errorKind; } else { ok++; recs = recs.concat(r.records); } }); });
         if (!ok) { return { error: err, errorKind: kind, records: [], total: 0, ms: ms }; }
         recs = recs.filter(function (rec) { return CORE.relevance(rec, entry).score >= 0.35; });
+        recs = self.dropSizeCopies(recs);
         return { records: recs, total: recs.length, hasMore: false, ms: ms, partialError: err };
       });
+    },
+    // The same picture is often uploaded several times in different sizes, with the same caption on the same day.
+    // Keep the largest copy of each.
+    dropSizeCopies: function (recs) {
+      var best = {}, order = [];
+      recs.forEach(function (r) {
+        var k = (r.title || '').toLowerCase() + '|' + (r.dates && r.dates.published);
+        if (!best[k]) { best[k] = r; order.push(k); } else if ((r.width || 0) * (r.height || 0) > (best[k].width || 0) * (best[k].height || 0)) { best[k] = r; }
+      });
+      return order.map(function (k) { return best[k]; });
     },
 
     // The newest Astronomy Pictures of the Day, as published on science.nasa.gov.
