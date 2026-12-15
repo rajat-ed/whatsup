@@ -98,7 +98,7 @@
   add('alphacen', 'Alpha Centauri', 'stars', 'Rigil Kentaurus|Alpha Centauri A|Alpha Centauri B', 'Closest star system to the Sun, a pair of Sun-like stars.', 'The two bright stars close together.', { k: 'centaurus' });
   add('polaris', 'Polaris', 'stars', 'North Star|Alpha Ursae Minoris|Pole Star', 'The North Star, almost directly above Earth\'s North Pole.', 'Star-trail photos that circle around it.', { k: 'ursaminor' });
   add('vega', 'Vega', 'stars', 'Alpha Lyrae', 'Bright blue-white star with a dusty disk around it.', 'The smooth debris disk seen in infrared.', { k: 'lyra', x: ['Vega Island', 'Collado-Vega', 'Collado', 'Vega rocket', 'Vega launcher', 'Vega-C', 'VV0', 'Entrevista', 'Presentación'] });
-  add('antares', 'Antares', 'stars', 'Alpha Scorpii', 'Red supergiant at the heart of Scorpius.', 'Colourful clouds of the Rho Ophiuchi region beside it.', { k: 'scorpius', x: ['Antares rocket', 'Antares launch', 'Orbital Sciences', 'Orbital ATK', 'Northrop Grumman', 'Wallops', 'Cygnus', 'Mid-Atlantic Regional Spaceport', 'launch'] });
+  add('antares', 'Antares', 'stars', 'Alpha Scorpii', 'Red supergiant at the heart of Scorpius.', 'Colourful clouds of the Rho Ophiuchi region beside it.', { k: 'scorpius', x: ['Antares rocket', 'Antares launch', 'Hot Fire', 'Broll', 'B-roll', 'flames', 'engine', 'Apollo 14', 'lunar module', 'Heliospheric', 'Orbital Sciences', 'Orbital ATK', 'Northrop Grumman', 'Wallops', 'Cygnus', 'Mid-Atlantic Regional Spaceport', 'launch'] });
   add('aldebaran', 'Aldebaran', 'stars', 'Alpha Tauri', 'Orange giant star, the eye of Taurus.', 'Its place in front of the Hyades cluster.', { k: 'taurus' });
   add('fomalhaut', 'Fomalhaut', 'stars', 'Alpha Piscis Austrini', 'Young star with a wide dusty ring.', 'The dust belts imaged by Hubble and Webb.');
   add('etacar', 'Eta Carinae', 'stars', 'Eta Car|η Carinae', 'Massive, unstable star system that erupted in the 1840s.', 'The Homunculus Nebula, two lobes of gas thrown out by the eruption.', { k: 'carina' });
@@ -116,11 +116,11 @@
   add('dimorphos', 'Dimorphos', 'small', 'Didymos B', 'Small moon of Didymos that the DART spacecraft hit in 2022.', 'The debris trail after the impact, seen by Hubble.', { see: ['didymos'] });
   add('didymos', 'Didymos', 'small', '65803 Didymos', 'Near-Earth asteroid with a small moon, Dimorphos.', 'DART\'s last images before impact.');
   add('psyche', 'Psyche', 'small', '16 Psyche', 'Metal-rich asteroid being visited by the Psyche spacecraft.', 'Until arrival in 2029 most pictures are illustrations.',
-    { x: ['butterfly', 'Cupid', 'Amor', 'Jupiter and the Gods', 'Inventarnummer', 'painting', 'sculpture', 'statue', 'mythology', 'Eros and Psyche'] });
+    { q: ['16 Psyche', 'Psyche asteroid'], x: ['butterfly', 'Cupid', 'Amor', 'Jupiter and the Gods', 'Inventarnummer', 'painting', 'sculpture', 'statue', 'mythology', 'Eros and Psyche', 'Fuseli', 'von Max', 'Befreite', 'the fates', 'fairing', 'solar array', 'stowed', 'logos'] });
   add('apophis', 'Apophis', 'small', '99942 Apophis', 'Near-Earth asteroid that passes very close to Earth in 2029.', 'Radar images and illustrations of its 2029 flyby.');
   add('arrokoth', 'Arrokoth', 'small', '486958 Arrokoth|Ultima Thule|2014 MU69', 'Two-lobed Kuiper Belt object visited by New Horizons in 2019.', 'The two flattened lobes joined at a narrow neck.');
   add('ida', 'Ida', 'small', '243 Ida|Dactyl', 'Asteroid with a tiny moon, Dactyl, found by Galileo.', 'Dactyl, the small moon beside it.',
-    { x: ['Hurricane', 'Tropical Storm', 'storm', 'Louisiana', 'Gulf Coast', 'TRMM', 'New Orleans', 'flood', 'rainfall'] });
+    { x: ['Hurricane', 'Tropical Storm', 'storm', 'Louisiana', 'Gulf Coast', 'TRMM', 'New Orleans', 'flood', 'floods', 'flash flood', 'flash floods', 'rainfall', 'remnants'] });
   add('lutetia', 'Lutetia', 'small', '21 Lutetia', 'Large asteroid photographed by ESA\'s Rosetta.', 'Crater-covered surface and landslides.');
 
   /* ---------- Comets ---------- */
