@@ -77,7 +77,7 @@
         });
         return p;
       }).then(function (r) {
-        if (!r.ok && n === 0 && (r.kind === 'timeout' || r.kind === 'network' || r.kind === 'server' || r.kind === 'rate')) {
+        if (!r.ok && n === 0 && !opts.noRetry && (r.kind === 'timeout' || r.kind === 'network' || r.kind === 'server' || r.kind === 'rate')) {
           return new Promise(function (res) { setTimeout(res, r.kind === 'rate' ? 4000 : 1500); }).then(function () { return attempt(1); });
         }
         if (r.ok) { cachePut(url, r.data, opts.store); }
@@ -728,8 +728,20 @@
   ];
   function otypeText(t) { for (var i = 0; i < OTYPE.length; i++) { if (OTYPE[i][0].test(t || '')) { return OTYPE[i][1]; } } return null; }
   function sesame(name) {
-    var url = 'https://cds.unistra.fr/cgi-bin/nph-sesame/-oxp/SNV?' + encodeURIComponent(name);
-    return getJSON(url, { store: LOCAL, maxAge: 30 * 864e5, timeout: 12000, text: true }).then(function (r) {
+    // The name resolver runs on two servers (Strasbourg and its Harvard mirror). Ask both at once and take the first answer,
+    // so one slow server does not leave the sky maps waiting.
+    var q = encodeURIComponent(name), o = { store: LOCAL, maxAge: 30 * 864e5, timeout: 10000, text: true, noRetry: true };
+    var urls = ['https://cds.unistra.fr/cgi-bin/nph-sesame/-oxp/SNV?' + q, 'https://vizier.cfa.harvard.edu/viz-bin/nph-sesame/-oxp/SNV?' + q];
+    function usable(r) { return r.ok && /<jradeg>/.test(String(r.data || '')); }
+    return new Promise(function (done) {
+      var left = urls.length, last = null, settled = false;
+      urls.forEach(function (u) {
+        getJSON(u, o).then(function (r) {
+          left--; last = (r.ok || !last) ? r : last;
+          if (!settled && (usable(r) || left === 0)) { settled = true; done(r); }
+        });
+      });
+    }).then(function (r) {
       if (!r.ok) { return { error: r }; }
       var x = String(r.data || '');
       var ra = /<jradeg>([-\d.]+)<\/jradeg>/.exec(x), de = /<jdedeg>([-\d.]+)<\/jdedeg>/.exec(x);

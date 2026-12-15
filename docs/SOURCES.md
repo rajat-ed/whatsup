@@ -116,9 +116,10 @@ Each was read from the published site in a browser before it was added.
 - **Sky maps, through CDS Strasbourg** (`alasky.cds.unistra.fr/hips-image-services/hips2fits`):
   for every star, nebula, galaxy, cluster and constellation, the object's patch of sky cut from
   the Hubble picture map (HST/EPO, small objects only), the DESI Legacy Imaging Surveys DR10 (sharp,
-  2014 to 2021), Digitized Sky Survey 2 (visible, 1983 to 1999), Pan-STARRS1 (visible, 2010 to 2014,
+  2014 to 2021, galaxies only, since it has no data along the Milky Way), Digitized Sky Survey 2 (visible, 1983 to 1999), Pan-STARRS1 (visible, 2010 to 2014,
   north of declination -29°), 2MASS (near-infrared, 1997 to 2001) or Mellinger's Milky Way panorama
-  (wide fields). The position comes from the catalogue or from the CDS name resolver (Sesame).
+  (wide fields). The position comes from the catalogue or from the CDS name resolver (Sesame), asked
+  in Strasbourg and at its Harvard mirror at the same time; the first answer is used.
   The Hubble map and the Legacy Surveys cover only parts of the sky; where they have no data the
   service returns a plain white picture, and the page checks each preview and drops blank ones.
 - **SOHO real-time images** (`soho.nascom.nasa.gov/data/realtime/`): the Sun in extreme ultraviolet
@@ -126,6 +127,10 @@ Each was read from the published site in a browser before it was added.
   to read it, so the card says "Latest image".
 - Any picture whose preview fails to load, from any source, is taken out of the results and the
   source counts, so no grey boxes are left in the grid.
+- The three home page picks try NASA Library, NASA Science, Commons and the sky maps in turn and
+  show the first picture that loads and is not blank. If none does, the pick is swapped for another
+  object visible tonight. `tests/imgcheck.html` loads every preview for a category and lists the
+  ones that fail or come back blank.
 - **NASA EPIC** (`epic.gsfc.nasa.gov/api/natural`): about six whole-Earth pictures from the newest day.
 - **Perseverance raw images** (`mars.nasa.gov/rss/api/?feed=raw_images&category=mars2020`): the
   rover's newest full-size frames, colour mast cameras first.
