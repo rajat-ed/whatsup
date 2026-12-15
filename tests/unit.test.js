@@ -573,6 +573,11 @@ test('planets: rover camera frames rank below pictures of the planet; poems and 
   assert.strictEqual(CORE.classify({ title: '“I Saw Venus At Lunchtime” by Rayme Waters', description: '' }).cls, 'event');
   assert.strictEqual(CORE.classify({ title: 'The final planet in Holst’s suite and in our solar system is Neptune', description: '' }).cls, 'event');
 });
+test('Mars: test sites and prototypes on Earth are not Mars', function () {
+  assert(rr('A Research Drone in Front of Mars Hill', 'Drones that JPL used to test navigation software.', 'mars').score < 0.5);
+  assert(rr('First Controlled Flight of Mars Helicopter Prototype', 'A test flight of a full-scale prototype in a vacuum chamber.', 'mars').score < 0.5);
+  assert.strictEqual(rr('Mars Express view of frost on Olympus Mons', '', 'mars').score, 1);
+});
 test('star atlas engravings still count for constellations', function () {
   assert(cr('Orion, from Uranometria (1603), engraving', '', 'c_orion').score > 0);
   assert.strictEqual(cr('Orion the hunter, Greek mythology, oil on canvas', '', 'c_orion').score, 0);

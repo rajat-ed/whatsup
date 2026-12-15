@@ -48,7 +48,7 @@
   add('earth', 'Earth', 'planets', 'Blue Marble|Pale Blue Dot', 'Our home planet, seen from space.', 'Weather systems, city lights at night, and Earth as a tiny dot from far away.',
     { q: ['Earth from space', 'Blue Marble', 'Pale Blue Dot'] });
   add('mars', 'Mars', 'planets', 'Red Planet', 'The red planet, explored by orbiters and rovers.', 'Olympus Mons, Valles Marineris, polar ice caps, dust storms and rover tracks.',
-    { x: ['Mars Desert Research', 'Mars rover model', 'mockup', 'mock-up'] });
+    { x: ['Mars Desert Research', 'Mars rover model', 'mockup', 'mock-up', 'Mars Hill', 'Mars Yard', 'prototype', 'research drone', 'Mars analog'] });
   add('jupiter', 'Jupiter', 'planets', '', 'Largest planet, a gas giant with a storm bigger than Earth.', 'The Great Red Spot, striped cloud belts, polar cyclones seen by Juno, and faint rings.');
   add('saturn', 'Saturn', 'planets', '', 'Gas giant famous for its bright rings.', 'Ring gaps such as the Cassini Division, the hexagon storm at the north pole, and ring shadows.');
   add('uranus', 'Uranus', 'planets', '', 'Ice giant that spins on its side.', 'Faint rings, a pale cyan colour, and bright storms in infrared images.');
