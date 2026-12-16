@@ -30,7 +30,7 @@
   var i = 0, done = 0;
   function one(u) {
     return fetch(u).then(function (r) {
-      return r.text().then(function (t) { return r.status + ' ' + (r.headers.get('content-type') || '') + ' | ' + (G ? (t.match(G) || []).reverse().join(' ') : t).slice(0, N).replace(/\s+/g, ' '); });
+      return r.text().then(function (t) { return r.status + ' ' + (r.headers.get('content-type') || '') + ' ' + t.length + ' chars | ' + (G ? (t.match(G) || []).reverse().join(' ') : t).slice(0, N).replace(/\s+/g, ' '); });
     }, function (e) { return 'BLOCKED ' + e; }).then(function (s) { rows.push(u + '\n   ' + s); });
   }
   function next() { if (i >= U.length) { return; } var u = U[i++]; one(u).then(function () { done++; st.textContent = done + '/' + U.length; out.textContent = rows.join('\n'); if (done === U.length) { st.textContent = 'Done'; } next(); }); }
