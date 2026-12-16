@@ -20,11 +20,15 @@
     'https://skyserver.sdss.org/dr18/SkyServerWS/ImgCutout/getjpeg?ra=202.47&dec=47.19&scale=1&width=64&height=64',
     'https://mars.nasa.gov/rss/api/?feed=raw_images&category=msl&feedtype=json&num=3'
   ];
+  // ?u=<url>&n=<chars> probes one address and shows that much of the answer.
+  var qu = /[?&]u=([^&]+)/.exec(location.search), qn = /[?&]n=(\d+)/.exec(location.search);
+  if (qu) { U = [decodeURIComponent(qu[1])]; }
+  var N = qn ? +qn[1] : 260;
   var out = document.getElementById('out'), st = document.getElementById('state'), rows = [];
   var i = 0, done = 0;
   function one(u) {
     return fetch(u).then(function (r) {
-      return r.text().then(function (t) { return r.status + ' ' + (r.headers.get('content-type') || '') + ' | ' + t.slice(0, 260).replace(/\s+/g, ' '); });
+      return r.text().then(function (t) { return r.status + ' ' + (r.headers.get('content-type') || '') + ' | ' + t.slice(0, N).replace(/\s+/g, ' '); });
     }, function (e) { return 'BLOCKED ' + e; }).then(function (s) { rows.push(u + '\n   ' + s); });
   }
   function next() { if (i >= U.length) { return; } var u = U[i++]; one(u).then(function () { done++; st.textContent = done + '/' + U.length; out.textContent = rows.join('\n'); if (done === U.length) { st.textContent = 'Done'; } next(); }); }
