@@ -100,25 +100,36 @@
   } else {
     var R = window.AK_REFS || {};
     var bad = [];
-    pool(list, 6, function (e) {
-      var r = R[e.id] || {}, jobs = [];
-      if (r.w) {
-        jobs.push(wikiQuery([r.w]).then(function (d) {
-          var p = (d.query.pages || [])[0];
-          if (!p || p.missing || (d.query.redirects && d.query.redirects.length) || (p.pageprops && p.pageprops.disambiguation !== undefined)) { bad.push(e.id + ' wiki ' + r.w); }
-        }));
-      }
-      if (r.n) {
-        var slug = r.n.replace(/\/$/, '').split('/').pop();
-        jobs.push(Promise.all(NTYPES.split(',').map(function (t) {
-          var base = t === 'page' ? 'pages' : t;
-          return j('https://science.nasa.gov/wp-json/wp/v2/' + base + '?slug=' + encodeURIComponent(slug) + '&_fields=link').catch(function () { return []; });
-        })).then(function (ls) {
-          var links = [].concat.apply([], ls).map(function (x) { return x.link; });
-          if (links.indexOf('https://science.nasa.gov' + r.n) < 0) { bad.push(e.id + ' nasa ' + r.n + ' (found: ' + links.join(', ') + ')'); }
-        }));
-      }
-      return Promise.all(jobs).catch(function (x) { bad.push(e.id + ' error ' + x); });
+    // Wikipedia: every stored title must be an existing article under that exact title (no redirect, not a disambiguation page).
+    var wl = list.filter(function (e) { return R[e.id] && R[e.id].w; }), chunks = [];
+    for (var i = 0; i < wl.length; i += 50) { chunks.push(wl.slice(i, i + 50)); }
+    chunks.reduce(function (p, ch) {
+      return p.then(function () {
+        return wikiQuery(ch.map(function (e) { return R[e.id].w; })).then(function (d) {
+          var q = d.query || {}, norm = {}, red = {}, pages = {};
+          (q.normalized || []).forEach(function (x) { norm[x.from] = x.to; });
+          (q.redirects || []).forEach(function (x) { red[x.from] = x.to; });
+          (q.pages || []).forEach(function (pg) { pages[pg.title] = pg; });
+          ch.forEach(function (e) {
+            var t = R[e.id].w, pg = pages[t];
+            if (norm[t]) { bad.push(e.id + ' wiki ' + t + ' is spelled ' + norm[t]); }
+            else if (red[t]) { bad.push(e.id + ' wiki ' + t + ' redirects to ' + red[t]); }
+            else if (!pg || pg.missing || pg.invalid) { bad.push(e.id + ' wiki ' + t + ' missing'); }
+            else if (pg.pageprops && pg.pageprops.disambiguation !== undefined) { bad.push(e.id + ' wiki ' + t + ' is a disambiguation page'); }
+          });
+        });
+      });
+    }, Promise.resolve()).catch(function (x) { bad.push('wiki error ' + x); }).then(function () {
+      // NASA: the page's own address must come back from NASA Science's API for its slug and post type.
+      return pool(list.filter(function (e) { return R[e.id] && R[e.id].n; }), 4, function (e) {
+        var n = R[e.id].n, slug = n.replace(/\/$/, '').split('/').pop();
+        var type = /^\/mission\//.test(n) ? 'mission' : /^\/exoplanet-catalog\//.test(n) ? 'exoplanet' : /^\/exoplanets\/star-catalog\//.test(n) ? 'star' : 'topic';
+        var u = 'https://science.nasa.gov/wp-json/wp/v2/' + type + '?slug=' + encodeURIComponent(slug) + '&_fields=link';
+        return j(u).catch(function () { return new Promise(function (r) { setTimeout(r, 1500); }).then(function () { return j(u); }); }).then(function (ls) {
+          var links = ls.map(function (x) { return x.link; });
+          if (links.indexOf('https://science.nasa.gov' + n) < 0) { bad.push(e.id + ' nasa ' + n + ' (found: ' + (links.join(', ') || 'nothing') + ')'); }
+        }, function (x) { bad.push(e.id + ' nasa error ' + x); });
+      });
     }).then(function () {
       var nw = list.filter(function (e) { return R[e.id] && R[e.id].w; }).length, nn = list.filter(function (e) { return R[e.id] && R[e.id].n; }).length;
       out.textContent = 'Wikipedia links: ' + nw + ' of ' + list.length + '\nNASA links: ' + nn + ' of ' + list.length + '\nProblems: ' + bad.length + '\n' + bad.join('\n');
