@@ -85,7 +85,7 @@ async function run() {
   p.on('console', function (m) { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) { errors.push('console: ' + m.text()); } });
 
   await p.goto(BASE);
-  check('home: heading and tagline', (await p.textContent('h1')).trim() === 'What\'s up?' && (await p.textContent('.hero-dev')).trim() === 'Aakash ma K chha?');
+  check('home: one Devanagari heading, no big title', (await p.textContent('.hero h1')).trim() === 'आकाशमा के छ?' && (await p.$$('.hero-title, .hero-dev')).length === 0);
   check('page title', /^What's up\? · Aakash ma K chha\?/.test(await p.title()), await p.title());
   check('header name', (await p.textContent('.brand-text')).trim() === 'What\'s up?');
   check('home: "Designed by Rajat" in footer', /Designed by Rajat/.test(await p.textContent('footer')));
