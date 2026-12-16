@@ -837,6 +837,9 @@ test('a release year in the title beats a later site-move date', function () {
   SRC._titleYear(c);
   assert.strictEqual(c.sortDate, '2025-10-20');
   assert.strictEqual(CORE.classify({ title: "First Light for SPECULOOS Southern Observatory's Europa Telescope" }).cls, 'event');
+  assert.strictEqual(CORE.classify({ title: 'The Sun rising behind the ELT on 14 April 2025' }).cls, 'event');
+  assert.strictEqual(CORE.classify({ title: 'The PoET telescope pointing at the Sun' }).cls, 'event');
+  assert.notStrictEqual(CORE.classify({ title: 'Filaments on the Rotating Sun' }).cls, 'event');
 });
 test('NOIRLab sky-chart release numbers carry the year (annee26076a)', function () {
   var n = SRC.byId.noirlab.parseSearch("var images = [ { id: 'annee26076a', title: 'Sky', width: 10, height: 10, src: 'https://storage.noirlab.edu/media/archives/images/thumb300y/annee26076a.jpg', url: '/public/images/annee26076a/', potw: '' } ];");

@@ -640,7 +640,7 @@
     var more = S.windows.length > 0;
     $('loadMore').hidden = !more || S.loading || !!S.failed || !S.entry;
     var w = S.windows[0];
-    $('loadMore').textContent = w ? 'Load images from ' + (w.from === 1920 ? 'before ' + (w.to + 1) : w.from + ' to ' + w.to) : 'Load older images';
+    $('loadMore').textContent = w ? 'Load images from ' + (w.from === 1920 ? 'before ' + (w.to + 1) : w.from === w.to ? w.from : w.from + ' to ' + w.to) : 'Load older images';
     var t = '';
     if (S.loading) { t = 'Loading…'; }
     else if (S.entry && !more && S.view.length > 12) { t = 'End of results'; }

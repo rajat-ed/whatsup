@@ -42,6 +42,8 @@ web page (cross-origin access, "CORS"). Each source below was opened and its ans
   years, it asks the NASA Image and Video Library for that number
   (`images-api.nasa.gov/search?nasa_id=PIA19048`, up to 16 at once) and uses its `date_created`
   when it is older (PIA19048, "Europa's Stunning Surface": published 9 Dec 2026, released 21 Nov 2014).
+- On every source, a release year written in the title as "(2006)" or "| 2005 |" wins over a later
+  copy or site-move date ("Orion Nebula from Hubble (2006)" sorts as 2006, not October 2026).
 - Cross-origin access: WordPress sends `Access-Control-Allow-Origin` on its REST answers by
   default. This could not be measured from the testing machine, so it is the one source here
   that is assumed to work from a browser rather than confirmed. If it does not, the site lists
@@ -125,7 +127,8 @@ Each was read from the published site in a browser before it was added.
   example `jupiter-auroras1` on ESA/Webb). The site places such a picture by its position in the
   newest-first list, between the dated pictures above and below it, sorts it by the older of the two,
   and says so in its details ("Between 2023 and 2026"). With no dated picture below it, it gets no
-  sort date and goes after the dated ones. The search page carries its results as a list of id, title,
+  sort date and goes after the dated ones. Where the list is out of order around it (an older date
+  above a newer one, seen on NOIRLab's M31 results), it places nothing. The search page carries its results as a list of id, title,
   size and picture address; the site keeps only results whose own title names the object. The date is
   the day the archive gives, or the month or year coded in the release number (for example `potm2501`
   is January 2025, `eso1723` is 2017, `annee26076a` is 2026). NOIRLab's night-sky charts ("as seen
