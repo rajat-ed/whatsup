@@ -172,7 +172,7 @@ js/core.js            name matching, relevance, image-type labels, sorting, dupl
 js/sources.js         NASA Science, NASA library, Commons and APOD requests, with timeouts and retries
 js/viewer.js          the full-screen viewer and details panel
 js/app.js             pages, search, filters and the address
-img/                  icons
+img/                  icons and the link-preview cover (cover.png, made from tests/cover.html)
 docs/SOURCES.md       what was checked for each source
 tests/                unit and browser tests (not needed by the site)
 ```
@@ -180,3 +180,7 @@ tests/                unit and browser tests (not needed by the site)
 Images belong to the owners named in each credit line. NASA images are generally free to use
 for education, but check the credit line: some images in NASA's library come from partners
 with their own terms.
+
+The link-preview cover (`img/cover.png`) uses the Pillars of Creation from the James Webb Space
+Telescope. Credit: NASA, ESA, CSA, STScI; J. DePasquale, A. Koekemoer, A. Pagan (STScI).
+Licence: CC BY 4.0 (esawebb.org/copyright), cropped and darkened.
