@@ -130,7 +130,7 @@ async function run() {
   check('cards show a credit when the source gives one, and no placeholder text otherwise', credits.length > 0 && credits.length <= nCards && !/No credit given/.test(await p.textContent('#grid')), credits.length + ' of ' + nCards);
   check('ESA Herschel credit shown on its card', credits.some(function (c) { return /^ESA\/Herschel/.test(c); }), credits.join(' | '));
   check('Webb credit shown without the "Image:" prefix', credits.some(function (c) { return /^NASA, ESA, CSA, STScI/.test(c); }), credits.join(' | '));
-  check('object header is compact: pictures start within 330px of the page top', await p.evaluate(function () { return document.querySelector('#grid .card').getBoundingClientRect().top + window.scrollY < 330; }), await p.evaluate(function () { return String(document.querySelector('#grid .card').getBoundingClientRect().top + window.scrollY); }));
+  check('object header is compact: pictures start within 400px of the page top (title, facts, questions)', await p.evaluate(function () { return document.querySelector('#grid .card').getBoundingClientRect().top + window.scrollY < 400; }), await p.evaluate(function () { return String(document.querySelector('#grid .card').getBoundingClientRect().top + window.scrollY); }));
   check('personal upload and old print from Commons are left out', titles.every(function (t) { return !/NGC 891|Perseus/.test(t); }), titles.join(' | '));
   check('Webb artist\'s concept is hidden (illustrations are off)', titles.indexOf('Andromeda Star Merger (Artist\'s Concept)') < 0);
   await p.screenshot({ path: path.join(__dirname, 'shots/desktop-andromeda.png') });
@@ -257,6 +257,18 @@ async function run() {
   await p.goto(BASE + '?index');
   await p.fill('#indexFilter', 'saptarishi');
   check('index filter finds Ursa Major by its Nepali name', /Ursa Major/.test(await p.textContent('#indexList')));
+  // teaching content: quick facts, questions, tours
+  await p.goto(BASE + '?o=jupiter');
+  await p.waitForSelector('.facts');
+  check('Jupiter page shows quick facts', /142,984 km/.test(await p.textContent('.facts')) && (await p.$$('.facts > div')).length <= 4);
+  check('Jupiter page offers its next tour stop, Saturn', await p.$eval('.rel', function (n) { return /Next: Saturn/.test(n.textContent); }));
+  check('"Think about it" starts closed and opens on click', !(await p.$eval('.think', function (d) { return d.open; })) && (await p.click('.think summary'), await p.$eval('.think', function (d) { return d.open; })) && (await p.$$('.think li')).length === 3);
+  await p.goto(BASE + '?tours');
+  check('tours page lists every tour with numbered steps', (await p.$$('.tour')).length >= 6 && (await p.$$('#tour-solar .tour-step')).length === 11);
+  check('tours page marks Tours in the menu', await p.$eval('.nav a[data-nav="tours"]', function (a) { return a.getAttribute('aria-current') === 'page'; }));
+  await p.click('#tour-solar .tour-step:has-text("Mercury")');
+  await p.waitForSelector('.obj-name');
+  check('a tour step opens that object', /\?o=mercury/.test(p.url()));
   await p.goto(BASE + '?about');
   check('about page has "Designed by Rajat"', /Designed by Rajat/.test(await p.textContent('#v-about')));
   await p.fill('#keyInput', 'test-key-123');
