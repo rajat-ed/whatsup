@@ -10,37 +10,64 @@
   function wikiQuery(titles) {
     return j('https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1&prop=pageprops|info&ppprop=disambiguation&inprop=url&titles=' + encodeURIComponent(titles.join('|')));
   }
-  function wikiFind(e) {
+  function wikiCands(e) {
     var c = [], s = SUFFIX[e.c];
     if (s) { c.push(e.n + ' (' + s + ')'); }
     if (e.c === 'small' || e.c === 'dwarf') { e.a.forEach(function (a) { if (/^\d+ /.test(a)) { c.push(a); } }); }
     c.push(e.n);
     e.a.slice(0, 4).forEach(function (a) { if (c.indexOf(a) < 0) { c.push(a); } });
-    c = c.slice(0, 8);
-    return wikiQuery(c).then(function (d) {
-      var q = d.query || {}, map = {};
-      (q.normalized || []).forEach(function (x) { map[x.from] = x.to; });
-      var red = {}; (q.redirects || []).forEach(function (x) { red[x.from] = x.to; });
-      var pages = {}; (q.pages || []).forEach(function (p) { pages[p.title] = p; });
-      for (var i = 0; i < c.length; i++) {
-        var t = map[c[i]] || c[i]; t = red[t] || t;
-        var p = pages[t];
-        if (p && !p.missing && !p.invalid && !(p.pageprops && p.pageprops.disambiguation !== undefined)) { return { from: c[i], title: p.title, url: p.fullurl }; }
-      }
-      return null;
+    return c.slice(0, 8);
+  }
+  // All candidate titles go in batches of 50, one request at a time (Wikipedia limits bursts).
+  function wikiAll(list) {
+    var titles = [];
+    list.forEach(function (e) { wikiCands(e).forEach(function (t) { if (titles.indexOf(t) < 0) { titles.push(t); } }); });
+    var map = {}, red = {}, pages = {}, chunks = [];
+    for (var i = 0; i < titles.length; i += 50) { chunks.push(titles.slice(i, i + 50)); }
+    return chunks.reduce(function (p, ch) {
+      return p.then(function () {
+        return wikiQuery(ch).then(function (d) {
+          var q = d.query || {};
+          (q.normalized || []).forEach(function (x) { map[x.from] = x.to; });
+          (q.redirects || []).forEach(function (x) { red[x.from] = x.to; });
+          (q.pages || []).forEach(function (pg) { pages[pg.title] = pg; });
+        });
+      });
+    }, Promise.resolve()).then(function () {
+      var res = {};
+      list.forEach(function (e) {
+        var c = wikiCands(e);
+        for (var k = 0; k < c.length; k++) {
+          var t = map[c[k]] || c[k]; t = red[t] || t;
+          var pg = pages[t];
+          if (pg && !pg.missing && !pg.invalid && !(pg.pageprops && pg.pageprops.disambiguation !== undefined)) { res[e.id] = pg.title; return; }
+        }
+      });
+      return res;
     });
   }
-  var NTYPES = 'topic,page,exoplanet,star,reference';
-  function clean(s) { var d = document.createElement('textarea'); d.innerHTML = s; return d.value.replace(/[‘’]/g, "'").replace(/[–—]/g, '-').trim(); }
+  var NTYPES = 'topic,mission,exoplanet,star,page';
+  function clean(s) { var d = document.createElement('textarea'); d.innerHTML = s; return d.value.replace(/[\u2018\u2019]/g, "'").replace(/[\u2013\u2014]/g, '-').trim(); }
+  function slugify(x) { return x.toLowerCase().replace(/[\u2013\u2014]/g, '-').replace(/['\u2019*]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+  function slugs(e) {
+    var s = [slugify(e.n)];
+    e.a.forEach(function (a) { var x = slugify(a); if (x && s.indexOf(x) < 0) { s.push(x); } });
+    var m = /^m(\d+)$/.exec(e.id); if (m && s.indexOf('messier-' + m[1]) < 0) { s.push('messier-' + m[1]); }
+    return s.slice(0, 10);
+  }
+  var JUNK = /^\/(3d-resources|apod|photojournal|astrophysics\/programs|eclips|citizen-science|about-us|learn\/basics|researchers|kids)\//;
   function nasaFind(e) {
-    var terms = [e.n]; e.a.forEach(function (a) { if (/^Messier \d+$/.test(a) && terms.indexOf(a) < 0) { terms.push(a); } });
-    return Promise.all(terms.map(function (t) {
-      return j('https://science.nasa.gov/wp-json/wp/v2/search?search=' + encodeURIComponent(t) + '&subtype=' + NTYPES + '&per_page=6&_fields=title,url,subtype');
-    })).then(function (lists) {
-      var all = [].concat.apply([], lists);
-      var names = [e.n].concat(e.a).map(function (x) { return x.toLowerCase().replace(/[–—]/g, '-'); });
-      var pick = all.filter(function (r) { return names.indexOf(clean(r.title).toLowerCase()) >= 0; })[0];
-      return { pick: pick, all: all };
+    var sl = slugs(e);
+    var bySlug = Promise.all(NTYPES.split(',').map(function (t) {
+      var base = t === 'page' ? 'pages' : t;
+      return j('https://science.nasa.gov/wp-json/wp/v2/' + base + '?slug=' + encodeURIComponent(sl.join(',')) + '&per_page=20&_fields=link,slug,title').then(function (r) { return r.map(function (x) { return { url: x.link, title: x.title && x.title.rendered, type: t, slug: x.slug }; }); }).catch(function () { return []; });
+    }));
+    var search = j('https://science.nasa.gov/wp-json/wp/v2/search?search=' + encodeURIComponent(e.n) + '&per_page=8&_fields=title,url,subtype').catch(function () { return []; });
+    return Promise.all([bySlug, search]).then(function (r) {
+      var hits = [].concat.apply([], r[0]).filter(function (x) { return !JUNK.test(short(x.url)); });
+      hits.sort(function (a, b) { return sl.indexOf(a.slug) - sl.indexOf(b.slug); });
+      var other = r[1].filter(function (x) { return !JUNK.test(short(x.url)); }).slice(0, 3);
+      return { hits: hits, other: other };
     });
   }
   function short(u) { return u.replace('https://science.nasa.gov', ''); }
@@ -58,11 +85,13 @@
   var rows = {};
   var list = ONLY ? E.filter(function (e) { return ONLY.split(',').indexOf(e.id) >= 0; }) : E;
   if (MODE === 'find') {
-    pool(list, 6, function (e) {
-      return Promise.all([wikiFind(e).catch(function (x) { return { err: String(x) }; }), nasaFind(e).catch(function (x) { return { err: String(x) }; })]).then(function (r) {
-        var w = r[0], n = r[1];
-        rows[e.id] = e.id + ' | W: ' + (w ? (w.err || w.title) : 'NONE') + ' | N: ' + (n.err ? n.err : (n.pick ? short(n.pick.url) : '-')) +
-          (n.pick || n.err ? '' : ' | ' + n.all.slice(0, 4).map(function (x) { return clean(x.title) + ' ' + short(x.url); }).join(' ; '));
+    var W = {};
+    wikiAll(list).then(function (w) { W = w; }, function (x) { W = { _err: String(x) }; }).then(function () {
+      return pool(list, 4, function (e) {
+        return nasaFind(e).then(function (n) {
+          rows[e.id] = e.id + ' | W: ' + (W[e.id] || W._err || 'NONE') + ' | N: ' + (n.hits.length ? n.hits.map(function (x) { return short(x.url); }).join(' , ') : '-') +
+            (n.hits.length ? '' : ' | ' + n.other.map(function (x) { return clean(x.title) + ' ' + short(x.url); }).join(' ; '));
+        }, function (x) { rows[e.id] = e.id + ' | N: ' + x; });
       });
     }).then(function () { out.textContent = list.map(function (e) { return rows[e.id]; }).join('\n'); st.textContent = 'Done: ' + list.length; });
   } else {
