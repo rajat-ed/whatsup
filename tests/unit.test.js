@@ -813,6 +813,14 @@ test('night-sky charts ("as seen from Tucson at") are charts, not photos; the ph
   assert.notStrictEqual(CORE.classify({ title: 'Jupiter and the Moon over Gemini South' }).cls, 'diagram');
   assert.notStrictEqual(CORE.classify({ title: 'Hubble Visible View of Jupiter' }).cls, 'diagram');
 });
+test('spacecraft hardware photos are not pictures of the moon (Europa Clipper, NASA library)', function () {
+  ["NASA's Europa Clipper Reaction Wheel in Process", "NASA's Europa Clipper Arrives in Southern California", 'Europa Clipper: Propulsion Module Inspection',
+    'Europa Clipper: High-Gain Antenna Under Construction', "Faraday Cups Up Close: NASA's Europa Clipper", 'Europa Imaging System Wide Angle Camera', 'Preparing for Planetary Protection Analysis'].forEach(function (t) {
+    assert.strictEqual(CORE.classify({ title: t }).cls, 'event', t);
+  });
+  assert.notStrictEqual(CORE.classify({ title: "Europa Seen Up Close by Juno's SRU" }).cls, 'event');
+  assert.notStrictEqual(CORE.classify({ title: 'Conamara Color Closeup' }).cls, 'event');
+});
 test('NOIRLab sky-chart release numbers carry the year (annee26076a)', function () {
   var n = SRC.byId.noirlab.parseSearch("var images = [ { id: 'annee26076a', title: 'Sky', width: 10, height: 10, src: 'https://storage.noirlab.edu/media/archives/images/thumb300y/annee26076a.jpg', url: '/public/images/annee26076a/', potw: '' } ];");
   assert.strictEqual(n[0].sortDate, '2026');
