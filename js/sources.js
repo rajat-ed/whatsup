@@ -112,7 +112,18 @@
     rec.missions = CORE.missions(rec);
     rec.instruments = CORE.instruments(rec);
     rec.format = ext(rec.originalUrl);
+    titleYear(rec);
     return rec;
+  }
+  // A release year written in the title, as "(2006)" or "| 2005 |", beats a later copy or site-move date.
+  function titleYear(rec) {
+    var m = /\((19[9]\d|20\d\d)\)|\|\s*(19[9]\d|20\d\d)\s*\|/.exec(rec.title || '');
+    if (!m || !rec.sortDate) { return; }
+    var y = +(m[1] || m[2]);
+    if (y > new Date().getFullYear() || y >= +String(rec.sortDate).slice(0, 4) - 1) { return; }
+    rec.sortDate = String(y);
+    rec.sortDateLabel = 'Year written in the title';
+    rec.dateRows = [{ label: 'Year written in the title', value: String(y) }].concat(rec.dateRows || []);
   }
 
   /* =====================================================================
@@ -1197,7 +1208,7 @@
     // A source with applies() is asked only for the objects it covers.
     oneShot: [NASA_SCIENCE, COMMONS, APOD, WEBB_FEED, ESO_FEED, NOIRLAB_FEED, SUN_LIVE, EARTH_EPIC, MARS_RAW, SURVEY],
     sesame: sesame, otypeText: otypeText,
-    filedDate: filedDate, placeByOrder: placeByOrder,
+    filedDate: filedDate, placeByOrder: placeByOrder, _titleYear: titleYear,
     LINK_OUTS: LINK_OUTS,
     apodKey: apodKey,
     hasOwnApodKey: function () {
