@@ -257,18 +257,12 @@ async function run() {
   await p.goto(BASE + '?index');
   await p.fill('#indexFilter', 'saptarishi');
   check('index filter finds Ursa Major by its Nepali name', /Ursa Major/.test(await p.textContent('#indexList')));
-  // teaching content: quick facts, questions, tours
+  // teaching content: quick facts and questions
   await p.goto(BASE + '?o=jupiter');
   await p.waitForSelector('.facts');
   check('Jupiter page shows quick facts', /142,984 km/.test(await p.textContent('.facts')) && (await p.$$('.facts > div')).length <= 4);
-  check('Jupiter page offers its next tour stop, Saturn', await p.$eval('.rel', function (n) { return /Next: Saturn/.test(n.textContent); }));
   check('"Think about it" starts closed and opens on click', !(await p.$eval('.think', function (d) { return d.open; })) && (await p.click('.think summary'), await p.$eval('.think', function (d) { return d.open; })) && (await p.$$('.think li')).length === 3);
-  await p.goto(BASE + '?tours');
-  check('tours page lists every tour with numbered steps', (await p.$$('.tour')).length >= 6 && (await p.$$('#tour-solar .tour-step')).length === 11);
-  check('tours page marks Tours in the menu', await p.$eval('.nav a[data-nav="tours"]', function (a) { return a.getAttribute('aria-current') === 'page'; }));
-  await p.click('#tour-solar .tour-step:has-text("Mercury")');
-  await p.waitForSelector('.obj-name');
-  check('a tour step opens that object', /\?o=mercury/.test(p.url()));
+  check('no Tours link in the menu', (await p.$$('.nav a[href="?tours"]')).length === 0);
   await p.goto(BASE + '?about');
   check('about page has "Designed by Rajat"', /Designed by Rajat/.test(await p.textContent('#v-about')));
   await p.fill('#keyInput', 'test-key-123');

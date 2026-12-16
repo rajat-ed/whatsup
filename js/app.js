@@ -10,7 +10,7 @@
 */
 (function () {
   'use strict';
-  var LEARN = window.AK_LEARN || { FACTS: {}, PROMPTS: {}, TOURS: [], tourOf: function () { return null; } };
+  var LEARN = window.AK_LEARN || { FACTS: {}, PROMPTS: {} };
   var CAT = window.AK_CATALOG, CORE = window.AK_CORE, SRC = window.AK_SOURCES, UI = window.AK_UI, VIEW = window.AK_VIEWER;
   var esc = UI.esc;
   var NOW_Y = new Date().getFullYear();
@@ -94,10 +94,10 @@
   }
 
   /* ---------------- views ---------------- */
-  var VIEWS = ['home', 'results', 'browse', 'tours', 'index', 'about'];
+  var VIEWS = ['home', 'results', 'browse', 'index', 'about'];
   function show(v) {
     VIEWS.forEach(function (x) { $('v-' + x).hidden = x !== v; });
-    var navMap = { browse: 'browse', tours: 'tours', index: 'index', about: 'about' };
+    var navMap = { browse: 'browse', index: 'index', about: 'about' };
     Array.prototype.forEach.call(document.querySelectorAll('.nav a'), function (a) {
       if (a.getAttribute('data-nav') === navMap[v]) { a.setAttribute('aria-current', 'page'); } else { a.removeAttribute('aria-current'); }
     });
@@ -112,7 +112,6 @@
     if (p.o || p.q) { showResults(p); return; }
     S.key = null; S.token++;
     if ('browse' in p) { showBrowse(p.browse); }
-    else if ('tours' in p) { showTours(); }
     else if ('index' in p) { showIndex(); }
     else if ('about' in p) { showAbout(); }
     else { showHome(); }
@@ -334,21 +333,12 @@
       }
       var rel = relatedLinks(e);
       if (rel) { extra.push('<span>See also</span> ' + rel); }
-      var tl = tourLine(e);
-      if (tl) { extra.push(tl); }
       if (extra.length) { h += '<p class="rel">' + extra.join(' <i class="sep"></i> ') + '</p>'; }
       h += learnHtml(e);
     }
     $('objHead').innerHTML = h;
   }
-  // Quick facts, a "Think about it" activity and the next stop of a guided tour, for objects that have them.
-  function tourLine(e) {
-    var t = LEARN.tourOf(e.id);
-    if (!t) { return ''; }
-    var nx = t.next && CAT.BY_ID[t.next];
-    return '<span>Tour</span> <a href="?tours#tour-' + esc(t.tour.id) + '">' + esc(t.tour.title) + '</a> (' + (t.index + 1) + '/' + t.tour.ids.length + ')' +
-      (nx ? ' <a href="' + objHref(nx) + '">Next: ' + esc(nx.n) + ' →</a>' : '');
-  }
+  // Quick facts and a "Think about it" activity, for objects that have them.
   function learnHtml(e) {
     var h = '', f = LEARN.FACTS[e.id], pr = e.c && LEARN.PROMPTS[e.c];
     if (f || (pr && pr.length)) { h += '<div class="learn">'; }
@@ -785,22 +775,6 @@
     $('browseList').innerHTML = list.map(entryCard).join('');
     var on = $('browseTabs').querySelector('.on');
     if (on && on.scrollIntoView && window.innerWidth < 800) { try { on.scrollIntoView({ inline: 'center', block: 'nearest' }); } catch (e) { /* old */ } }
-  }
-  var toursBuilt = false;
-  function showTours() {
-    show('tours'); setTitle('Guided tours');
-    if (toursBuilt) { return; }
-    toursBuilt = true;
-    $('tourList').innerHTML = LEARN.TOURS.map(function (t) {
-      var steps = t.ids.map(function (id, i) {
-        var x = CAT.BY_ID[id];
-        if (!x) { return ''; }
-        var ne = (x.np || []).filter(function (n) { return /[\u0900-\u097F]/.test(n); })[0];
-        return '<li><a class="tour-step" href="' + objHref(x) + '"><span class="tour-n" aria-hidden="true">' + (i + 1) + '</span><span class="tour-body"><span class="tour-name">' + esc(x.n) +
-          (ne ? ' <span class="aka" lang="ne">' + esc(ne) + '</span>' : '') + '</span><span class="tour-d">' + esc(x.d) + '</span></span></a></li>';
-      }).join('');
-      return '<section class="tour" id="tour-' + esc(t.id) + '" aria-labelledby="th-' + esc(t.id) + '"><h2 id="th-' + esc(t.id) + '">' + esc(t.title) + '</h2><p class="tour-ask">' + esc(t.ask) + '</p><ol class="tour-steps">' + steps + '</ol></section>';
-    }).join('');
   }
   var indexBuilt = false;
   function showIndex() {

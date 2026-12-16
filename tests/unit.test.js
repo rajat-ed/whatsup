@@ -657,7 +657,7 @@ test('Nepali names resolve, in Devanagari and in Roman letters', function () {
   assert.strictEqual(kind('सप्तर्षि').entries[0].id, 'c_ursamajor');
 });
 test('Nepali names are for lookup only, never matched against picture titles', function () {
-  var r = { title: 'Mangal festival in Kathmandu', description: '', keywords: [] };
+  var r = { title: 'Mangal festival photo', description: '', keywords: [] };
   assert.strictEqual(CORE.relevance(r, CAT.BY_ID.mars).score, 0);
 });
 test('a kind word opens that category', function () {
@@ -801,19 +801,6 @@ test('every quick-facts entry belongs to a real object and has 1 to 6 facts', fu
 });
 test('every kind of object has three "Think about it" questions', function () {
   CAT.CATEGORIES.forEach(function (c) { assert(LEARN.PROMPTS[c.id] && LEARN.PROMPTS[c.id].length === 3, c.id); });
-});
-test('tours only list objects in the index, once each, and have a question', function () {
-  LEARN.TOURS.forEach(function (t) {
-    assert(t.ask && t.title && t.ids.length >= 3, t.id);
-    t.ids.forEach(function (id, i) { assert(CAT.BY_ID[id], t.id + ' -> ' + id); assert.strictEqual(t.ids.indexOf(id), i, t.id + ' repeats ' + id); });
-  });
-});
-test('tourOf gives the next stop, and nothing after the last one', function () {
-  var t = LEARN.tourOf('jupiter');
-  assert.strictEqual(t.tour.id, 'solar'); assert.strictEqual(t.next, 'saturn'); assert.strictEqual(t.prev, 'mars');
-  var last = LEARN.TOURS[0].ids[LEARN.TOURS[0].ids.length - 1];
-  assert.strictEqual(LEARN.tourOf(last).next, null);
-  assert.strictEqual(LEARN.tourOf('m100'), null);
 });
 test('no quick fact claims more precision than a lower bound for changing counts', function () {
   assert(/\+/.test(LEARN.FACTS.jupiter.filter(function (x) { return x[0] === 'Moons'; })[0][1]));

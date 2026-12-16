@@ -1,14 +1,13 @@
 /*
   What's up? (Aakash ma K chha?) — teaching content
   ---------------------------------
-  Three things that turn a picture search into a lesson:
+  Two things that turn a picture search into a lesson:
 
     FACTS    "Quick facts" for well-known objects: a few rounded numbers a student can compare.
              Values are the widely published ones (NASA fact sheets and mission pages), rounded.
              Counts that keep changing (moons, for example) are written as "95+" style lower bounds.
     PROMPTS  "Think about it" questions for every kind of object. Each one can be answered by
              looking closely at the pictures on the page, so the page becomes an activity.
-    TOURS    Short guided paths through the index, in a sensible teaching order.
 
   Every id used here must exist in catalog.js; tests/unit.test.js checks that.
 */
@@ -178,35 +177,5 @@
     ]
   };
 
-  // Guided tours: ids from the catalog, in teaching order. "ask" is the question that frames the tour.
-  var TOURS = [
-    { id: 'solar', title: 'A walk through the solar system', ask: 'What do the eight planets and Pluto look like up close, and how do they differ?',
-      ids: ['sun', 'mercury', 'venus', 'earth', 'moon', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto'] },
-    { id: 'oceans', title: 'Worlds with hidden oceans', ask: 'Where else in our solar system could there be liquid water?',
-      ids: ['europa', 'enceladus', 'ganymede', 'titan', 'callisto', 'triton'] },
-    { id: 'stars', title: 'How stars are born and how they die', ask: 'What happens to a star from the cloud it forms in to what it leaves behind?',
-      ids: ['m42', 'pillars', 'm45', 'betelgeuse', 'helix', 'm1', 'sn1987a'] },
-    { id: 'blackholes', title: 'Black holes you can see', ask: 'How do we photograph something that gives off no light?',
-      ids: ['cygx1', 'sgra', 'm87bh'] },
-    { id: 'visitors', title: 'Comets, asteroids and impacts', ask: 'What are small bodies made of, and what happens when they meet something?',
-      ids: ['halley', '67p', 'neowise', 'oumuamua', 'bennu', 'dimorphos', 'apophis'] },
-    { id: 'nepal', title: 'The sky over Nepal', ask: 'Which of these can you find from Kathmandu, and what are they called in Nepali?',
-      ids: ['c_ursamajor', 'polaris', 'c_orion', 'sirius', 'm45', 'c_scorpius', 'canopus', 'milkyway'] },
-    { id: 'galaxies', title: 'Galaxies near and far', ask: 'How do galaxies differ in shape, and how far back in time can we look?',
-      ids: ['milkyway', 'm31', 'm51', 'm104', 'antennae', 'hudf'] }
-  ];
-
-  var TOUR_BY_ID = {};
-  TOURS.forEach(function (t) { TOUR_BY_ID[t.id] = t; });
-
-  // The first tour an object belongs to, and its place in it. Used for the "Next in tour" link.
-  function tourOf(id) {
-    for (var i = 0; i < TOURS.length; i++) {
-      var k = TOURS[i].ids.indexOf(id);
-      if (k >= 0) { return { tour: TOURS[i], index: k, next: TOURS[i].ids[k + 1] || null, prev: k ? TOURS[i].ids[k - 1] : null }; }
-    }
-    return null;
-  }
-
-  root.AK_LEARN = { FACTS: FACTS, PROMPTS: PROMPTS, TOURS: TOURS, TOUR_BY_ID: TOUR_BY_ID, tourOf: tourOf };
+  root.AK_LEARN = { FACTS: FACTS, PROMPTS: PROMPTS };
 })(typeof window !== 'undefined' ? window : globalThis);
