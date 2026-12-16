@@ -24,11 +24,13 @@
   var qu = /[?&]u=([^&]+)/.exec(location.search), qn = /[?&]n=(\d+)/.exec(location.search);
   if (qu) { U = [decodeURIComponent(qu[1])]; }
   var N = qn ? +qn[1] : 260;
+  // &g=<regex> shows only the parts of the answer that match, from the end backwards.
+  var qg = /[?&]g=([^&]+)/.exec(location.search), G = qg ? new RegExp(decodeURIComponent(qg[1]), 'g') : null;
   var out = document.getElementById('out'), st = document.getElementById('state'), rows = [];
   var i = 0, done = 0;
   function one(u) {
     return fetch(u).then(function (r) {
-      return r.text().then(function (t) { return r.status + ' ' + (r.headers.get('content-type') || '') + ' | ' + t.slice(0, N).replace(/\s+/g, ' '); });
+      return r.text().then(function (t) { return r.status + ' ' + (r.headers.get('content-type') || '') + ' | ' + (G ? (t.match(G) || []).reverse().join(' ') : t).slice(0, N).replace(/\s+/g, ' '); });
     }, function (e) { return 'BLOCKED ' + e; }).then(function (s) { rows.push(u + '\n   ' + s); });
   }
   function next() { if (i >= U.length) { return; } var u = U[i++]; one(u).then(function () { done++; st.textContent = done + '/' + U.length; out.textContent = rows.join('\n'); if (done === U.length) { st.textContent = 'Done'; } next(); }); }
