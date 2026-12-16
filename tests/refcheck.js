@@ -4,14 +4,16 @@
   'use strict';
   var E = window.AK_CATALOG.ENTRIES, out = document.getElementById('out'), st = document.getElementById('state');
   var MODE = /[?&]find\b/.test(location.search) ? 'find' : 'check';
+  var JSONOUT = /[?&]json\b/.test(location.search);
   var ONLY = (/[?&]only=([^&]+)/.exec(location.search) || [])[1];
   var SUFFIX = { planets: 'planet', moons: 'moon', dwarf: 'dwarf planet', stars: 'star', constellations: 'constellation', small: 'asteroid', galaxies: 'galaxy', nebulae: 'nebula' };
   function j(u) { return fetch(u).then(function (r) { if (!r.ok) { throw new Error('HTTP ' + r.status); } return r.json(); }); }
   function wikiQuery(titles) {
     return j('https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1&prop=pageprops|info&ppprop=disambiguation&inprop=url&titles=' + encodeURIComponent(titles.join('|')));
   }
+  var PREFER = { m102: ['NGC 5866'] };
   function wikiCands(e) {
-    var c = [], s = SUFFIX[e.c];
+    var c = (PREFER[e.id] || []).slice(), s = SUFFIX[e.c];
     if (s) { c.push(e.n + ' (' + s + ')'); }
     if (e.c === 'small' || e.c === 'dwarf') { e.a.forEach(function (a) { if (/^\d+ /.test(a)) { c.push(a); } }); }
     c.push(e.n);
@@ -89,11 +91,12 @@
     wikiAll(list).then(function (w) { W = w; }, function (x) { W = { _err: String(x) }; }).then(function () {
       return pool(list, 4, function (e) {
         return nasaFind(e).then(function (n) {
+          if (JSONOUT) { rows[e.id] = { w: W[e.id] || '', n: n.hits.map(function (x) { return x.type + ' ' + short(x.url); }) }; return; }
           rows[e.id] = e.id + ' | W: ' + (W[e.id] || W._err || 'NONE') + ' | N: ' + (n.hits.length ? n.hits.map(function (x) { return short(x.url); }).join(' , ') : '-') +
             (n.hits.length ? '' : ' | ' + n.other.map(function (x) { return clean(x.title) + ' ' + short(x.url); }).join(' ; '));
         }, function (x) { rows[e.id] = e.id + ' | N: ' + x; });
       });
-    }).then(function () { out.textContent = list.map(function (e) { return rows[e.id]; }).join('\n'); st.textContent = 'Done: ' + list.length; });
+    }).then(function () { if (JSONOUT) { out.textContent = JSON.stringify(rows); st.textContent = 'Done: ' + list.length; return; } out.textContent = list.map(function (e) { return rows[e.id]; }).join('\n'); st.textContent = 'Done: ' + list.length; });
   } else {
     var R = window.AK_REFS || {};
     var bad = [];
