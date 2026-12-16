@@ -13,7 +13,7 @@ GitHub Pages or any web host, and also straight from a folder on a computer with
 
 ## What it does
 
-- **Search with a built-in index** of 162 objects in 12 kinds (planets, dwarf planets, moons,
+- **Search with a built-in index** of 294 objects in 12 kinds (planets, dwarf planets, moons,
   Sun and stars, asteroids, comets, galaxies, nebulae, star clusters, black holes, exoplanets,
   constellations). It understands other names and catalogue numbers: "M31", "Messier 31",
   "NGC 224" and "Andromeda Galaxy" all reach the same page, "Saptarishi" finds Ursa Major,
