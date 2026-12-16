@@ -156,6 +156,36 @@ Each was read from the published site in a browser before it was added.
 - **Perseverance raw images** (`mars.nasa.gov/rss/api/?feed=raw_images&category=mars2020`): the
   rover's newest full-size frames, colour mast cameras first.
 
+## Added 16 Dec 2026 (freshness and more sources)
+
+- **How fresh results are.** Anything that can hold a picture released today is asked again after
+  5 minutes: the first page of each NASA Science search, the NASA library's window that includes
+  this year (later pages of it after 30 minutes), Commons, the ESA/Webb, ESO and NOIRLab feeds and
+  archive searches, APOD's last week, EPIC, both rovers and the GOES Sun pictures. Older NASA
+  library windows are kept for 6 hours and APOD days older than a week for a day, since they do not
+  change. Answers are kept per browser tab, so a new visit always asks again. The trade-off: a
+  picture shows within about 5 minutes of a source listing it, while a class clicking around the
+  same objects does not resend the same requests every few seconds and run into rate limits.
+- **GOES-19 SUVI** (`services.swpc.noaa.gov/products/animations/suvi-primary-{304,171,195}.json`,
+  open to browsers): NOAA lists the last day of Solar Ultraviolet Imager frames; the newest of each
+  band is a few minutes old, with its exact time in the file name. Public domain (NOAA).
+- **GOES-19 and GOES-18 full-disk GeoColor** (`cdn.star.nesdis.noaa.gov/GOES1{9,8}/ABI/FD/GEOCOLOR/`):
+  a picture of the whole Earth every 10 minutes. The folder listing is 1.6 MB, so the site names
+  the picture from the clock (40 to 50 minutes back, always published by then) instead of reading
+  it. Images only, so no cross-origin access is needed. Public domain (NOAA).
+- **Curiosity raw images** (`mars.nasa.gov/rss/api/?feed=raw_images&category=msl`, open to
+  browsers): the same service as Perseverance's. Mastcam, MAHLI, ChemCam and navigation frames;
+  hazard-camera frames are left out. Each card links to Curiosity's raw-image gallery, since the old
+  per-image pages now return "not found".
+- **More sky maps** through the same CDS cut-out service: GALEX (ultraviolet, 2003 to 2013),
+  AllWISE (mid-infrared, 2010 to 2011) for galaxies, nebulae and clusters, and ESA's XMM-Newton
+  X-ray map (`ESDC/P/XMM/EPIC-RGB`, released 23 Nov 2026) for galaxies, nebulae and black holes.
+  GALEX and XMM cover only parts of the sky; blank cut-outs are dropped as before. IDs and release
+  dates were read from the CDS MocServer.
+- Checked and not usable from a web page on 16 Dec 2026: SDO's latest-image folders, the STScI HST
+  search, the SDSS cut-out service and Flickr's feed did not allow cross-origin reads. The Las Cumbres
+  Observatory archive does, but its public frames are science files, not pictures.
+
 ## Linked only
 
 - ESA/Hubble (`esahubble.org`): no feed or data API that another web page may read. Its releases

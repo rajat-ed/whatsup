@@ -714,8 +714,10 @@ test('sky survey pictures are pinned to the object and labelled as survey images
 });
 test('survey layers follow the field of view', function () {
   var S = SRC.byId.survey;
-  assert.deepStrictEqual(S.keys({ f: 0.2 }, 20, 'galaxies'), ['hst', 'legacy', 'dss2', 'ps1', 'twomass']);
-  assert.deepStrictEqual(S.keys({ f: 0.2 }, -60, 'nebulae'), ['hst', 'dss2', 'twomass']);
+  assert.deepStrictEqual(S.keys({ f: 0.2 }, 20, 'galaxies'), ['hst', 'legacy', 'dss2', 'ps1', 'twomass', 'galex', 'wise', 'xmm']);
+  assert.deepStrictEqual(S.keys({ f: 0.2 }, -60, 'nebulae'), ['hst', 'dss2', 'twomass', 'galex', 'wise', 'xmm']);
+  assert.deepStrictEqual(S.keys({ f: 0.5 }, 10, 'stars'), ['dss2', 'ps1', 'twomass']);
+  assert.deepStrictEqual(S.keys({ f: 2 }, 10, 'clusters'), ['dss2', 'twomass', 'galex', 'wise']);
   assert.deepStrictEqual(S.keys({ f: 25, wide: true }, 0), ['mellinger']);
 });
 test('observatory feeds are read into records with large originals', function () {
@@ -738,6 +740,44 @@ test('EPIC and Perseverance records are pinned to Earth and Mars', function () {
     date_taken_utc: '2026-12-10T08:00:00', extended: { dimension: '(1648,1200)' }, image_files: { medium: 'https://mars.nasa.gov/a_800.jpg', large: 'https://mars.nasa.gov/a_1200.jpg', full_res: 'https://mars.nasa.gov/a.png' } });
   assert.strictEqual(mr.cls, 'raw'); assert.strictEqual(mr.width, 1648);
   assert.strictEqual(SRC.byId['mars-raw'].normalize({ camera: { instrument: 'MCZ_LEFT' }, sample_type: 'Thumbnail', image_files: {} }), null);
+});
+test('Curiosity raw frames are pinned to Mars and keep only the rover image host', function () {
+  var S = SRC.byId['msl-raw'];
+  var o = { imageid: 'ML0_1', sol: 5104, camera: { instrument: 'MAST_LEFT' }, sample_type: 'full', caption: 'NASA\'s Mars Curiosity rover acquired this image.', credit: 'NASA/JPL-Caltech/MSSS',
+    date_taken_utc: '2026-12-15T15:00:22.11', image_files: { medium: 'https://mars.nasa.gov/msl-raw-images/a-br.jpg', large: 'https://mars.nasa.gov/msl-raw-images/a-br2.jpg', full_res: 'https://mars.nasa.gov/msl-raw-images/a.JPG' } };
+  var r = S.normalize(o);
+  assert.strictEqual(r.sortDate, '2026-12-15'); assert.strictEqual(r.cls, 'raw');
+  assert(/Curiosity, sol 5104 \(Mastcam\)/.test(r.title));
+  assert.strictEqual(CORE.relevance(r, CAT.BY_ID.mars).score, 1);
+  assert.strictEqual(S.normalize(Object.assign({}, o, { camera: { instrument: 'RHAZ_LEFT_B' } })), null);
+  assert.strictEqual(S.normalize(Object.assign({}, o, { image_files: { large: 'https://evil.example/a.jpg' } })), null);
+  assert(SRC.list.indexOf(S) >= 0 && SRC.oneShot.indexOf(S) >= 0);
+});
+test('GOES SUVI frames carry the minute they were taken', function () {
+  var S = SRC.byId['goes-suvi'];
+  var r = S.normalize('/images/animations/suvi/primary/304/or_suvi-l2-ci304_g19_s20261216T075600Z_e20261216T080000Z_v1-0-2.png', S.BANDS[0]);
+  assert.strictEqual(r.sortDate, '2026-12-16');
+  assert.strictEqual(r.originalUrl, 'https://services.swpc.noaa.gov/images/animations/suvi/primary/304/or_suvi-l2-ci304_g19_s20261216T075600Z_e20261216T080000Z_v1-0-2.png');
+  assert(/07:56 UT/.test(r.title));
+  assert.strictEqual(CORE.relevance(r, CAT.BY_ID.sun).score, 1);
+  assert.strictEqual(S.normalize('/images/animations/suvi/primary/171/or_suvi-l2-ci171_g19_s20261216T075600Z_e20261216T080000Z_v1-0-2.png', S.BANDS[0]), null);
+  assert.strictEqual(S.normalize('https://evil.example/x.png', S.BANDS[0]), null);
+  assert.strictEqual(S.applies(CAT.BY_ID.moon), false);
+});
+test('GOES Earth pictures are named from the clock, 40 to 50 minutes back', function () {
+  var S = SRC.byId['goes-earth'];
+  var st = S.stamp(Date.UTC(2026, 11, 16, 8, 5, 0));
+  assert.strictEqual(st.file, '20263500720'); assert.strictEqual(st.day, '2026-12-16');
+  var st2 = S.stamp(Date.UTC(2027, 0, 1, 0, 20, 0));
+  assert.strictEqual(st2.file, '20263652340'); assert.strictEqual(st2.day, '2026-12-31');
+  var r = S.record(S.SATS[0], st);
+  assert.strictEqual(r.mediumUrl, 'https://cdn.star.nesdis.noaa.gov/GOES19/ABI/FD/GEOCOLOR/20263500720_GOES19-ABI-FD-GEOCOLOR-1808x1808.jpg');
+  assert.strictEqual(CORE.relevance(r, CAT.BY_ID.earth).score, 1);
+});
+test('the newest page of a source is asked again within minutes; settled years are kept', function () {
+  var src = require('fs').readFileSync(__dirname + '/../js/sources.js', 'utf8');
+  assert(/var FRESH = 5 \* 60000/.test(src));
+  assert(!/maxAge: 1800000|maxAge: 3 \* 3600000|maxAge: 12 \* 3600000/.test(src));
 });
 test('Commons crops of one agency release collapse to the largest', function () {
   var out = CORE.dedupe([

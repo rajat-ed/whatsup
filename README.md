@@ -41,8 +41,10 @@ GitHub Pages or any web host, and also straight from a folder on a computer with
   default.
 - **Several sources, newest first.** NASA Science (the newest Webb, Hubble and APOD releases),
   the NASA Image and Video Library, and Wikimedia Commons (open-licence releases of ESA, ESA/Hubble,
-  ESA/Webb, ESO, NOIRLab and others) are searched at the same time. The same picture from two
-  sources is shown once, and every card shows its source and credit line.
+  ESA/Webb, ESO, NOIRLab and others) are searched at the same time, with the ESA/Webb, ESO and
+  NOIRLab archives themselves, sky maps in visible, ultraviolet, infrared and X-ray light, and live
+  cameras for the Sun (GOES SUVI, SOHO), Earth (GOES, EPIC) and Mars (Perseverance, Curiosity).
+  The same picture from two sources is shown once, and every card shows its source and credit line.
 - **Dates are kept apart.** The viewer shows the date the source gives under the source's own
   name ("Published on NASA Science", "Date created (NASA library)", "Featured on APOD" or
   "Date, as written on Commons"). The date of the observation itself says "Not provided by
@@ -110,6 +112,14 @@ Nothing in the interface is made up. If a source has no value for a field, the s
 4. After a minute or two the site is at `https://<your-username>.github.io/whatsup/`.
 
 The `tests` and `docs` folders are not needed by the site. They can be uploaded or left out.
+
+## How fresh the pictures are
+
+Anything that can hold a picture released today is asked again after 5 minutes: the first page
+of each search, the observatory feeds, NASA's library for this year, APOD's last week, and the live
+Sun, Earth and Mars cameras (GOES, SOHO, EPIC, Perseverance, Curiosity). Older years are kept for
+hours, since they do not change, which keeps a whole class well inside each service's limits.
+See `docs/SOURCES.md` for the details.
 
 ## NASA API key (for Astronomy Picture of the Day)
 

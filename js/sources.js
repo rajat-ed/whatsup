@@ -46,6 +46,9 @@
   function storage(kind) { try { var s = root[kind]; s.setItem('ak:t', '1'); s.removeItem('ak:t'); return s; } catch (e) { return null; } }
   var SESSION = storage('sessionStorage');
   var LOCAL = storage('localStorage');
+  // How long an answer is reused. Anything that can hold a picture released today (the newest page of a
+  // search, a feed, a live camera) is asked again after 5 minutes; older pages, which do not change, are kept longer.
+  var FRESH = 5 * 60000, SETTLED = 6 * 3600000;
 
   function schedule(fn) {
     return new Promise(function (resolve) {
@@ -196,7 +199,9 @@
         (win.from ? '&year_start=' + win.from : '') + (win.to ? '&year_end=' + win.to : '') +
         '&page=' + pageNo + '&page_size=100';
       var t0 = Date.now();
-      return getJSON(url, { store: SESSION, maxAge: 3600000 }).then(function (r) {
+      // Year windows that include this year can gain pictures any day; older windows are settled.
+      var live = !win.to || win.to >= new Date().getFullYear();
+      return getJSON(url, { store: SESSION, maxAge: live ? (pageNo === 1 ? FRESH : 30 * 60000) : SETTLED }).then(function (r) {
         if (!r.ok) { return { error: errorText(r, self.name), errorKind: r.kind, records: [], total: 0, ms: Date.now() - t0 }; }
         var col = r.data && r.data.collection;
         if (!col) { return { error: errorText({ kind: 'parse' }, self.name), records: [], total: 0 }; }
@@ -303,18 +308,23 @@
 
     recent: function (days) {
       var end = apodToday();
-      return this.range(minusDays(end, (days || 9) - 1), end, SESSION, 3 * 3600000);
+      return this.range(minusDays(end, (days || 9) - 1), end, SESSION, FRESH);
     },
 
-    // APOD has no search. We fetch the last 365 days once (one request, kept for 12 hours)
-    // and match the object's names against those titles and texts.
+    // APOD has no search. We fetch the last 365 days and match the object's names against those titles
+    // and texts. Past days never change, so they are kept for a day; the last week is asked again every
+    // 5 minutes, so today's picture shows the day it is published.
     _year: null,
     yearIndex: function () {
-      if (this._year) { return this._year; }
-      var end = apodToday();
-      var p = this.range(minusDays(end, 364), end, LOCAL, 12 * 3600000);
+      if (this._year && Date.now() - this._yearAt < FRESH) { return this._year; }
+      var end = apodToday(), split = minusDays(end, 7);
       var self = this;
-      this._year = p.then(function (r) { if (r.error) { self._year = null; } return r; });
+      this._yearAt = Date.now();
+      this._year = Promise.all([this.range(minusDays(end, 364), minusDays(split, 1), LOCAL, 24 * 3600000), this.range(split, end, SESSION, FRESH)]).then(function (two) {
+        var bad = two[0].error ? two[0] : two[1].error ? two[1] : null;
+        if (bad && !(two[0].records.length + two[1].records.length)) { self._year = null; return bad; }
+        return { records: two[1].records.concat(two[0].records), ms: Math.max(two[0].ms || 0, two[1].ms || 0), cached: two[0].cached && two[1].cached };
+      });
       return this._year;
     },
 
@@ -522,7 +532,7 @@
     // picture in "featured_media". Returns { mediaId: articleUrl }. A failure here only costs the links.
     articles: function (term) {
       var url = 'https://science.nasa.gov/wp-json/wp/v2/image-article?search=' + encodeURIComponent(term) + '&orderby=date&order=desc&per_page=100&_fields=link,featured_media';
-      return getJSON(url, { store: SESSION, maxAge: 1800000, timeout: 15000 }).then(function (r) {
+      return getJSON(url, { store: SESSION, maxAge: FRESH, timeout: 15000 }).then(function (r) {
         var map = {};
         if (r.ok && Array.isArray(r.data)) {
           r.data.forEach(function (a) {
@@ -545,7 +555,7 @@
       var self = this;
       var url = this.api + '?search=' + encodeURIComponent(term) + '&media_type=image&orderby=date&order=desc&per_page=50&page=' + (pageNo || 1) + '&_fields=' + this.fields;
       var t0 = Date.now();
-      return Promise.all([getJSON(url, { store: SESSION, maxAge: 1800000, timeout: 15000 }), this.articles(term)]).then(function (both) {
+      return Promise.all([getJSON(url, { store: SESSION, maxAge: (pageNo || 1) > 1 ? 15 * 60000 : FRESH, timeout: 15000 }), this.articles(term)]).then(function (both) {
         var r = both[0], pages = both[1];
         if (!r.ok) {
           // WordPress answers 400 when asked for a page past the end: that is "no more", not a failure.
@@ -606,7 +616,7 @@
     recent: function (n) {
       var self = this;
       var url = this.api + '?search=' + encodeURIComponent('APOD:') + '&media_type=image&orderby=date&order=desc&per_page=' + (n || 12) + '&_fields=' + this.fields;
-      return Promise.all([getJSON(url, { store: SESSION, maxAge: 1800000, timeout: 15000 }), this.articles('APOD:')]).then(function (both) {
+      return Promise.all([getJSON(url, { store: SESSION, maxAge: FRESH, timeout: 15000 }), this.articles('APOD:')]).then(function (both) {
         var r = both[0];
         if (!r.ok || !Array.isArray(r.data)) { return { error: errorText(r.ok ? { kind: 'parse' } : r, self.name), records: [] }; }
         return { records: self.attachPages(r.data.map(function (o) { return self.normalize(o); }).filter(function (x) { return x && x.apodDate; }), both[1]) };
@@ -731,7 +741,7 @@
 
     query: function (term, sort, raw) {
       var self = this, t0 = Date.now();
-      return getJSON(this.url(term, sort, raw), { store: SESSION, maxAge: 1800000, timeout: 15000 }).then(function (r) {
+      return getJSON(this.url(term, sort, raw), { store: SESSION, maxAge: FRESH, timeout: 15000 }).then(function (r) {
         if (!r.ok) { return { error: errorText(r, 'Wikimedia Commons'), errorKind: r.kind, records: [], ms: Date.now() - t0 }; }
         if (r.data && r.data.error) { return { error: 'Wikimedia Commons refused the search.', errorKind: 'http', records: [], ms: Date.now() - t0 }; }
         var pages = (r.data && r.data.query && r.data.query.pages) || {};
@@ -786,6 +796,15 @@
     hst: { hips: 'CDS/P/HST/EPO', label: 'the Hubble picture map (HST/EPO)', light: 'visible light', res: 0.1, epoch: 'over many years of Hubble observations', year: '',
       credit: 'NASA, ESA and STScI (Hubble outreach images); sky map by CDS, Strasbourg',
       rights: 'Hubble pictures are free to use with the credit line (NASA and ESA image use rules).' },
+    galex: { hips: 'CDS/P/GALEXGR6/AIS/color', label: 'the GALEX ultraviolet survey', light: 'ultraviolet light', res: 1.5, epoch: '2003 to 2013', year: '2013',
+      credit: 'GALEX (NASA, Caltech/JPL), GR6 all-sky survey; colour map by CDS, Strasbourg',
+      rights: 'GALEX data are NASA material, free to use with the credit line.' },
+    wise: { hips: 'CDS/P/allWISE/color', label: 'the WISE infrared survey (AllWISE)', light: 'mid-infrared light', res: 1.4, epoch: '2010 to 2011', year: '2011',
+      credit: 'WISE (NASA, JPL/Caltech and UCLA), AllWISE data release; colour map by CDS, Strasbourg',
+      rights: 'WISE data are NASA material, free to use with the credit line.' },
+    xmm: { hips: 'ESDC/P/XMM/EPIC-RGB', label: 'the XMM-Newton X-ray map', light: 'X-rays', res: 4, epoch: 'XMM-Newton observations since 2000', year: '',
+      credit: 'ESA XMM-Newton (EPIC camera), sky map by the ESAC Science Data Centre',
+      rights: 'ESA data, free to use with the credit line (ESA/XMM-Newton).' },
     mellinger: { hips: 'CDS/P/Mellinger/color', label: 'Axel Mellinger\'s Milky Way panorama', light: 'visible light', res: 36, epoch: '2007 to 2009', year: '2009',
       credit: 'Axel Mellinger, Milky Way Panorama 2.0; served by CDS, Strasbourg',
       rights: 'Free for education and research with the credit line. Ask the author before commercial use.' }
@@ -823,7 +842,7 @@
   }
   function round(n, d) { var k = Math.pow(10, d); return Math.round(n * k) / k; }
   var SURVEY = {
-    id: 'survey', name: 'Sky maps (Hubble, Legacy Surveys, DSS, Pan-STARRS, 2MASS, Mellinger) via CDS Strasbourg', short: 'Sky surveys', tier: 1,
+    id: 'survey', name: 'Sky maps (Hubble, Legacy Surveys, DSS, Pan-STARRS, 2MASS, GALEX, WISE, XMM-Newton, Mellinger) via CDS Strasbourg', short: 'Sky surveys', tier: 1,
     homepage: 'https://aladin.cds.unistra.fr/AladinLite/',
     skyOf: function (entry) {
       if (entry.sky) { return entry.sky; }
@@ -856,7 +875,7 @@
         id: 'survey:' + entry.id + ':' + key, sourceId: 'survey', sourceName: 'Sky survey: ' + sv.label.replace(/^the /, ''), sourceShort: 'Sky surveys', sourceTier: 1,
         sourceRecordId: entry.id + '-' + key, sourceUrl: aladin, sourceUrlIsFile: false,
         title: title, description: desc, keywords: [], credit: sv.credit,
-        dates: {}, dateRows: [{ label: key === 'hst' ? 'Hubble pictures taken' : 'Survey photographs taken', text: sv.epoch }],
+        dates: {}, dateRows: [{ label: key === 'hst' ? 'Hubble pictures taken' : key === 'xmm' ? 'Observations' : 'Survey photographs taken', text: sv.epoch }],
         dateNote: 'A sky-map picture is put together from photographs taken over several years, so it has no single date.',
         sortDate: sv.year, sortDateLabel: sv.year ? 'Survey completed' : 'No single date',
         checkBlank: true,
@@ -882,6 +901,11 @@
       if (f <= 10) { out.push('dss2'); }
       if (f <= 1.5 && dec > -29) { out.push('ps1'); }
       if (f <= 3) { out.push('twomass'); }
+      // Other kinds of light: ultraviolet shows young hot stars, mid-infrared shows warm dust, X-rays show
+      // gas at millions of degrees. GALEX avoids the Milky Way's band and XMM only covers the fields it
+      // pointed at; cut-outs from outside them come back blank and are dropped.
+      if (f <= 3 && /^(?:galaxies|nebulae|clusters)$/.test(cat || '')) { out.push('galex', 'wise'); }
+      if (f <= 1 && /^(?:galaxies|nebulae|blackholes)$/.test(cat || '')) { out.push('xmm'); }
       if (f >= 6) { out.push('mellinger'); }
       return out;
     },
@@ -895,6 +919,99 @@
         var recs = self.keys(sk, p.dec, entry.c).map(function (k) { return self.record(entry, k, p, sk.f); });
         return { records: recs, total: recs.length, ms: Date.now() - t0, objectType: otypeText(p.otype), position: p };
       });
+    }
+  };
+
+  /* =====================================================================
+     The Sun now  (services.swpc.noaa.gov, NOAA's GOES-19 SUVI camera; no key, open to browsers)
+     NOAA lists the last day of SUVI frames, one every four minutes; the last one is minutes old.
+     ===================================================================== */
+  var SUVI = {
+    id: 'goes-suvi', name: 'GOES-19 Solar Ultraviolet Imager (NOAA)', short: 'GOES Sun now', tier: 1,
+    homepage: 'https://www.swpc.noaa.gov/products/goes-solar-ultraviolet-imager-suvi',
+    applies: function (entry) { return entry.id === 'sun'; },
+    BANDS: [
+      ['304', 'helium at about 50,000 °C, in the Sun\'s lower atmosphere (the chromosphere). Prominences and filaments show here'],
+      ['171', 'iron gas near 600,000 °C in the corona. Bright loops trace the magnetic field above sunspot groups'],
+      ['195', 'iron gas near 1.2 million °C in the corona. Dark patches are coronal holes, where fast solar wind escapes']
+    ],
+    normalize: function (path, band) {
+      var m = /^\/images\/animations\/suvi\/primary\/(\d{2,3})\/or_suvi-l2-ci\d{2,3}_g(\d{2})_s(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})\d{2}Z_e\d{8}T\d{6}Z_v[\d-]+\.png$/.exec(path || '');
+      if (!m || m[1] !== band[0]) { return null; }
+      var day = m[3] + '-' + m[4] + '-' + m[5], time = m[6] + ':' + m[7];
+      var url = 'https://services.swpc.noaa.gov' + path;
+      var rec = {
+        id: 'goes-suvi:' + band[0] + ':' + m[3] + m[4] + m[5] + m[6] + m[7], sourceId: 'goes-suvi', sourceName: 'GOES-19 Solar Ultraviolet Imager (NOAA)', sourceShort: 'GOES Sun now', sourceTier: 1,
+        sourceRecordId: band[0] + '-' + day + 'T' + time, sourceUrl: this.homepage, sourceUrlIsFile: false,
+        title: 'The Sun at ' + time + ' UT, ' + (+m[5]) + ' ' + MONTH_NAMES[+m[4] - 1] + ' ' + m[3] + ', in extreme ultraviolet (' + band[0] + ' Å)',
+        description: 'NOAA\'s GOES-' + (+m[2]) + ' weather satellite watches the Sun with its Solar Ultraviolet Imager (SUVI) every few minutes. This ' + band[0] + ' ångström picture shows ' + band[1] + '. Our eyes cannot see this light, so the colour is assigned.',
+        keywords: [], credit: 'NOAA/NESDIS, GOES-' + (+m[2]) + ' SUVI',
+        dates: { taken: day }, dateRows: [{ label: 'Taken (UT)', value: day + ', ' + time }], dateNote: 'SUVI takes a new picture every four minutes; this is the newest one NOAA had listed when the page loaded.',
+        sortDate: day, sortDateLabel: 'Taken',
+        thumbUrl: url, mediumUrl: url, previewUrl: url, originalUrl: url, width: 1280, height: 1280, bytes: null, variants: [],
+        otherPages: [{ name: 'Space Weather Prediction Center', url: 'https://www.swpc.noaa.gov/' }],
+        rights: { text: 'NOAA satellite images are in the public domain in the United States. Please credit NOAA.', url: 'https://www.swpc.noaa.gov/products/goes-solar-ultraviolet-imager-suvi', linkName: 'SUVI at NOAA SWPC', download: true },
+        forEntry: 'sun', forBasis: 'Taken minutes ago by a weather satellite that watches the Sun', fixedCls: 'enhanced', fetchedAt: new Date().toISOString()
+      };
+      return enrich(rec);
+    },
+    search: function () {
+      var self = this, t0 = Date.now();
+      return Promise.all(this.BANDS.map(function (b) {
+        return getJSON('https://services.swpc.noaa.gov/products/animations/suvi-primary-' + b[0] + '.json', { store: SESSION, maxAge: FRESH, timeout: 15000 }).then(function (r) {
+          if (!r.ok || !Array.isArray(r.data) || !r.data.length) { return { r: r }; }
+          return { rec: self.normalize(r.data[r.data.length - 1] && r.data[r.data.length - 1].url, b) };
+        });
+      })).then(function (all) {
+        var recs = all.map(function (x) { return x.rec; }).filter(Boolean);
+        if (!recs.length) { var bad = all[0].r || { kind: 'parse' }; return { error: errorText(bad.ok ? { kind: 'parse' } : bad, 'NOAA SUVI'), errorKind: bad.kind, records: [], ms: Date.now() - t0 }; }
+        return { records: recs, total: recs.length, ms: Date.now() - t0 };
+      });
+    }
+  };
+
+  /* =====================================================================
+     Earth now  (cdn.star.nesdis.noaa.gov, NOAA's GOES-19 and GOES-18 full-disk GeoColor; no key)
+     A new picture of the whole disk every 10 minutes. The folder listing is 1.6 MB, so we do not read
+     it: the picture from 40 to 50 minutes ago is named from the clock, and is always there by then.
+     ===================================================================== */
+  var GOES_EARTH = {
+    id: 'goes-earth', name: 'GOES-19 and GOES-18 full-disk GeoColor (NOAA)', short: 'GOES Earth now', tier: 1,
+    homepage: 'https://www.star.nesdis.noaa.gov/GOES/index.php',
+    applies: function (entry) { return entry.id === 'earth'; },
+    SATS: [
+      ['19', 'East', 'the Americas and the Atlantic Ocean', 'https://www.star.nesdis.noaa.gov/GOES/fulldisk.php?sat=G19'],
+      ['18', 'West', 'the Pacific Ocean and western North America', 'https://www.star.nesdis.noaa.gov/GOES/fulldisk.php?sat=G18']
+    ],
+    stamp: function (now) {
+      var t = new Date((now || Date.now()) - 40 * 60000);
+      t.setUTCMinutes(Math.floor(t.getUTCMinutes() / 10) * 10, 0, 0);
+      var jan1 = Date.UTC(t.getUTCFullYear(), 0, 1), doy = Math.floor((t.getTime() - jan1) / 864e5) + 1;
+      return { file: t.getUTCFullYear() + ('00' + doy).slice(-3) + pad2(t.getUTCHours()) + pad2(t.getUTCMinutes()),
+        day: t.getUTCFullYear() + '-' + pad2(t.getUTCMonth() + 1) + '-' + pad2(t.getUTCDate()), time: pad2(t.getUTCHours()) + ':' + pad2(t.getUTCMinutes()), d: t };
+    },
+    record: function (sat, st) {
+      var base = 'https://cdn.star.nesdis.noaa.gov/GOES' + sat[0] + '/ABI/FD/GEOCOLOR/' + st.file + '_GOES' + sat[0] + '-ABI-FD-GEOCOLOR-';
+      var rec = {
+        id: 'goes-earth:' + sat[0] + ':' + st.file, sourceId: 'goes-earth', sourceName: 'GOES-' + sat[0] + ' full-disk GeoColor (NOAA)', sourceShort: 'GOES Earth now', sourceTier: 1,
+        sourceRecordId: 'G' + sat[0] + '-' + st.file, sourceUrl: sat[3], sourceUrlIsFile: false,
+        title: 'Earth at ' + st.time + ' UT, ' + st.d.getUTCDate() + ' ' + MONTH_NAMES[st.d.getUTCMonth()] + ' ' + st.d.getUTCFullYear() + ', from GOES-' + sat[0] + ' (GOES-' + sat[1] + ')',
+        description: 'The whole disk of Earth facing ' + sat[2] + ', from NOAA\'s GOES-' + sat[0] + ' weather satellite, 35,800 km above the equator. In daylight it is close to natural colour; ' +
+          'on the night side the satellite sees clouds in infrared, and the city lights are added from a fixed map (GeoColor).',
+        keywords: [], credit: 'NOAA/NESDIS/STAR, GOES-' + sat[0],
+        dates: { taken: st.day }, dateRows: [{ label: 'Taken (UT)', value: st.day + ', ' + st.time }], dateNote: 'GOES takes a new full-disk picture every 10 minutes. This one is from about 45 minutes before the page loaded.',
+        sortDate: st.day, sortDateLabel: 'Taken',
+        thumbUrl: base + '678x678.jpg', mediumUrl: base + '1808x1808.jpg', previewUrl: base + '1808x1808.jpg', originalUrl: base + '5424x5424.jpg',
+        width: 5424, height: 5424, bytes: null, variants: [], otherPages: [{ name: 'NOAA GOES image viewer', url: 'https://www.star.nesdis.noaa.gov/GOES/index.php' }],
+        rights: { text: 'NOAA satellite images are in the public domain in the United States. Please credit NOAA.', url: 'https://www.star.nesdis.noaa.gov/GOES/index.php', linkName: 'NOAA STAR GOES imagery', download: true },
+        forEntry: 'earth', forBasis: 'Taken within the hour by a weather satellite that watches the whole Earth', fixedCls: 'composite', fetchedAt: new Date().toISOString()
+      };
+      return enrich(rec);
+    },
+    search: function () {
+      var st = this.stamp(), self = this;
+      var recs = this.SATS.map(function (s) { return self.record(s, st); });
+      return Promise.resolve({ records: recs, total: recs.length, ms: 0 });
     }
   };
 
@@ -968,7 +1085,7 @@
     },
     search: function () {
       var self = this, t0 = Date.now();
-      return getJSON('https://epic.gsfc.nasa.gov/api/natural', { store: SESSION, maxAge: 3600000, timeout: 15000 }).then(function (r) {
+      return getJSON('https://epic.gsfc.nasa.gov/api/natural', { store: SESSION, maxAge: FRESH, timeout: 15000 }).then(function (r) {
         if (!r.ok || !Array.isArray(r.data)) { return { error: errorText(r.ok ? { kind: 'parse' } : r, 'NASA EPIC'), errorKind: r.kind, records: [], ms: Date.now() - t0 }; }
         var all = r.data.map(function (o) { return self.normalize(o); }).filter(Boolean);
         // Six pictures spread through the day show Earth turning.
@@ -1015,7 +1132,7 @@
     },
     search: function () {
       var self = this, t0 = Date.now();
-      return getJSON('https://mars.nasa.gov/rss/api/?feed=raw_images&category=mars2020&feedtype=json&num=100', { store: SESSION, maxAge: 1800000, timeout: 15000 }).then(function (r) {
+      return getJSON('https://mars.nasa.gov/rss/api/?feed=raw_images&category=mars2020&feedtype=json&num=100', { store: SESSION, maxAge: FRESH, timeout: 15000 }).then(function (r) {
         if (!r.ok || !r.data || !Array.isArray(r.data.images)) { return { error: errorText(r.ok ? { kind: 'parse' } : r, 'Perseverance raw images'), errorKind: r.kind, records: [], ms: Date.now() - t0 }; }
         var recs = r.data.images.map(function (o) { return self.normalize(o); }).filter(Boolean);
         // Colour mast pictures first, then the navigation cameras; at most eight.
@@ -1026,6 +1143,50 @@
         recs.forEach(function (x) { var k = /\(([^)]+)\)$/.exec(x.title); k = k ? k[1] : ''; per[k] = (per[k] || 0) + 1; if (per[k] <= 2 && pick.length < 4) { pick.push(x); } });
         recs = pick;
         return { records: recs, total: recs.length, ms: Date.now() - t0 };
+      });
+    }
+  };
+  var MSL_CAM = { MAST_LEFT: 'Mastcam', MAST_RIGHT: 'Mastcam', NAV_LEFT_A: 'Navigation Camera', NAV_LEFT_B: 'Navigation Camera', NAV_RIGHT_A: 'Navigation Camera', NAV_RIGHT_B: 'Navigation Camera',
+    CHEMCAM_RMI: 'ChemCam', MAHLI: 'MAHLI close-up camera' };
+  var MSL_RAW = {
+    id: 'msl-raw', name: 'Curiosity raw images (NASA/JPL-Caltech)', short: 'Curiosity today', tier: 1,
+    homepage: 'https://mars.nasa.gov/msl/multimedia/raw-images/',
+    applies: function (entry) { return entry.id === 'mars'; },
+    normalize: function (o) {
+      var cam = o && o.camera && o.camera.instrument;
+      if (!cam || !MSL_CAM[cam] || String(o.sample_type).toLowerCase() !== 'full' || !o.image_files) { return null; }
+      var f = o.image_files, ok = function (u) { return typeof u === 'string' && /^https:\/\/mars\.nasa\.gov\/msl-raw-images\//.test(u) ? u : null; };
+      if (!ok(f.large) && !ok(f.medium)) { return null; }
+      var day = String(o.date_taken_utc || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) { return null; }
+      var cap = String(o.caption || '').replace(/\s+/g, ' ').trim();
+      var rec = {
+        id: 'msl-raw:' + o.imageid, sourceId: 'msl-raw', sourceName: 'Curiosity raw images (NASA/JPL-Caltech)', sourceShort: 'Curiosity today', sourceTier: 1,
+        sourceRecordId: String(o.imageid), sourceUrl: this.homepage, sourceUrlIsFile: false,
+        title: 'Mars from Curiosity, sol ' + o.sol + ' (' + MSL_CAM[cam] + ')',
+        description: cap + ' This is a raw image, sent from Mars without processing. Curiosity has been exploring Gale Crater since 2012.',
+        keywords: [], credit: o.credit || 'NASA/JPL-Caltech',
+        dates: { taken: day }, dateRows: [{ label: 'Taken (UT)', value: day }, { label: 'Mars day of the mission', text: 'Sol ' + o.sol }],
+        dateNote: 'Raw images carry the time the rover took them.',
+        sortDate: day, sortDateLabel: 'Taken',
+        thumbUrl: ok(f.medium) || ok(f.large), mediumUrl: ok(f.medium) || ok(f.large), previewUrl: ok(f.large) || ok(f.medium), originalUrl: ok(f.full_res) || ok(f.large),
+        width: null, height: null, bytes: null, variants: [], otherPages: [],
+        rights: { text: 'NASA/JPL-Caltech images are free to use with the credit line.', url: 'https://www.jpl.nasa.gov/jpl-image-use-policy/', linkName: 'JPL image use policy', download: true },
+        forEntry: 'mars', forBasis: 'Taken on Mars by the Curiosity rover', fixedCls: 'raw', fetchedAt: new Date().toISOString()
+      };
+      return enrich(rec);
+    },
+    search: function () {
+      var self = this, t0 = Date.now();
+      return getJSON('https://mars.nasa.gov/rss/api/?feed=raw_images&category=msl&feedtype=json&num=100', { store: SESSION, maxAge: FRESH, timeout: 15000 }).then(function (r) {
+        if (!r.ok || !r.data || !Array.isArray(r.data.images)) { return { error: errorText(r.ok ? { kind: 'parse' } : r, 'Curiosity raw images'), errorKind: r.kind, records: [], ms: Date.now() - t0 }; }
+        var recs = r.data.images.map(function (o) { return self.normalize(o); }).filter(Boolean);
+        // Colour Mastcam frames first, then close-ups, then the navigation cameras.
+        var rank = function (x) { return /Mastcam/.test(x.title) ? 0 : /MAHLI|ChemCam/.test(x.title) ? 1 : 2; };
+        recs.sort(function (a, b) { return rank(a) - rank(b) || (a.sortDate < b.sortDate ? 1 : a.sortDate > b.sortDate ? -1 : 0); });
+        var per = {}, pick = [];
+        recs.forEach(function (x) { var k = /\(([^)]+)\)$/.exec(x.title); k = k ? k[1] : ''; per[k] = (per[k] || 0) + 1; if (per[k] <= 2 && pick.length < 4) { pick.push(x); } });
+        return { records: pick, total: pick.length, ms: Date.now() - t0 };
       });
     }
   };
@@ -1099,10 +1260,10 @@
       search: function (entry) {
         var self = this, t0 = Date.now();
         var terms = [entry.n].concat(entry.q || []).filter(function (t, i, all) { return t && all.indexOf(t) === i; }).slice(0, 2);
-        var reqs = [getJSON(o.url, { store: SESSION, maxAge: 1800000, timeout: 15000, text: true }).then(function (r) { return { r: r, feed: true }; })];
+        var reqs = [getJSON(o.url, { store: SESSION, maxAge: FRESH, timeout: 15000, text: true }).then(function (r) { return { r: r, feed: true }; })];
         function ask(t, newest) {
           var url = o.origin + o.path + '?search=' + encodeURIComponent(t).replace(/%20/g, '+') + (newest ? '&sort=-release_date' : '');
-          reqs.push(getJSON(url, { store: SESSION, maxAge: 3600000, timeout: 15000, text: true }).then(function (r) { return { r: r, newest: newest }; }));
+          reqs.push(getJSON(url, { store: SESSION, maxAge: FRESH, timeout: 15000, text: true }).then(function (r) { return { r: r, newest: newest }; }));
         }
         terms.forEach(function (t) { ask(t, true); });
         ask(terms[0], false);
@@ -1203,12 +1364,13 @@
   ];
 
   root.AK_SOURCES = {
-    list: [NASA_SCIENCE, NASA_IVL, WEBB_FEED, ESO_FEED, NOIRLAB_FEED, SUN_LIVE, EARTH_EPIC, MARS_RAW, SURVEY, COMMONS, APOD],
+    list: [NASA_SCIENCE, NASA_IVL, WEBB_FEED, ESO_FEED, NOIRLAB_FEED, SUVI, SUN_LIVE, GOES_EARTH, EARTH_EPIC, MARS_RAW, MSL_RAW, SURVEY, COMMONS, APOD],
     byId: { 'nasa-science': NASA_SCIENCE, 'nasa-ivl': NASA_IVL, commons: COMMONS, apod: APOD, 'esa-webb': WEBB_FEED, eso: ESO_FEED, noirlab: NOIRLAB_FEED,
-      'sun-live': SUN_LIVE, epic: EARTH_EPIC, 'mars-raw': MARS_RAW, survey: SURVEY },
+      'sun-live': SUN_LIVE, epic: EARTH_EPIC, 'mars-raw': MARS_RAW, survey: SURVEY,
+      'goes-suvi': SUVI, 'goes-earth': GOES_EARTH, 'msl-raw': MSL_RAW },
     // Sources searched once per object (all at the same time); the NASA library loads year by year.
     // A source with applies() is asked only for the objects it covers.
-    oneShot: [NASA_SCIENCE, COMMONS, APOD, WEBB_FEED, ESO_FEED, NOIRLAB_FEED, SUN_LIVE, EARTH_EPIC, MARS_RAW, SURVEY],
+    oneShot: [NASA_SCIENCE, COMMONS, APOD, WEBB_FEED, ESO_FEED, NOIRLAB_FEED, SUVI, SUN_LIVE, GOES_EARTH, EARTH_EPIC, MARS_RAW, MSL_RAW, SURVEY],
     sesame: sesame, otypeText: otypeText,
     filedDate: filedDate, placeByOrder: placeByOrder, _titleYear: titleYear,
     LINK_OUTS: LINK_OUTS,
