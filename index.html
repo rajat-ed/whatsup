@@ -11,7 +11,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob: https:; connect-src 'self' https://images-api.nasa.gov https://api.nasa.gov https://images-assets.nasa.gov https://apod.nasa.gov https://science.nasa.gov https://assets.science.nasa.gov https://commons.wikimedia.org https://upload.wikimedia.org https://cds.unistra.fr https://vizier.cds.unistra.fr https://vizier.cfa.harvard.edu https://cdsweb.u-strasbg.fr https://alasky.cds.unistra.fr https://soho.nascom.nasa.gov https://epic.gsfc.nasa.gov https://mars.nasa.gov https://esawebb.org https://cdn.esawebb.org https://www.eso.org https://cdn.eso.org https://noirlab.edu https://storage.noirlab.edu; object-src 'none'; base-uri 'self'; form-action 'self'">
 <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
-<link rel="stylesheet" href="css/style.css?v=43">
+<link rel="stylesheet" href="css/style.css?v=44">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -30,6 +30,7 @@
     </form>
     <nav class="nav" aria-label="Main">
       <a href="?browse=planets" data-nav="browse">Browse</a>
+      <a href="?tours" data-nav="tours">Tours</a>
       <a href="?index" data-nav="index">A–Z</a>
       <a href="?about" data-nav="about">About</a>
     </nav>
@@ -44,6 +45,7 @@
       <div class="wrap">
         <h1 class="hero-title">What's up?</h1>
         <p class="hero-dev">Aakash ma K chha?</p>
+        <p class="hero-ne" lang="ne" aria-hidden="true">आकाशमा के छ?</p>
         <form class="search big" id="bigSearch" role="search" autocomplete="off">
           <label class="sr" for="bigQ">Search the sky</label>
           <input id="bigQ" name="q" type="search" placeholder="Planet, moon, star, galaxy…" enterkeyhint="search" spellcheck="false" autocapitalize="off" aria-autocomplete="list" aria-controls="bigSug">
@@ -56,7 +58,7 @@
 
     <div class="wrap">
       <section class="block" aria-labelledby="catH">
-        <h2 id="catH">Browse</h2>
+        <div class="block-head"><h2 id="catH">Browse</h2><a class="more-link" href="?tours">Guided tours →</a></div>
         <div class="cats" id="catGrid"></div>
       </section>
 
@@ -120,6 +122,15 @@
       <div class="tabs" id="browseTabs" role="tablist" aria-label="Kinds of object"></div>
       <div id="browseHead" class="browse-head"></div>
       <div id="browseList" class="entries"></div>
+    </div>
+  </section>
+
+  <!-- TOURS -->
+  <section id="v-tours" class="view" hidden>
+    <div class="wrap narrow">
+      <h1 class="page-title">Guided tours</h1>
+      <p class="muted">Short paths through the index, in an order that makes sense to teach. Open a step to see real pictures, quick facts and questions to think about. Each page has a link to the next stop.</p>
+      <div id="tourList" class="tours"></div>
     </div>
   </section>
 
@@ -202,15 +213,18 @@
   <aside class="v-info" id="vInfo" hidden></aside>
 </div>
 
+<button type="button" class="to-top" id="toTop" aria-label="Back to top" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
 <noscript><p class="noscript">This site needs JavaScript to search the image archives.</p></noscript>
 
-<script src="js/config.js?v=43"></script>
-<script src="js/catalog.js?v=43"></script>
-<script src="js/core.js?v=43"></script>
-<script src="js/sources.js?v=43"></script>
-<script src="js/viewer.js?v=43"></script>
-<script src="js/app.js?v=43"></script>
+<script src="js/config.js?v=44"></script>
+<script src="js/catalog.js?v=44"></script>
+<script src="js/learn.js?v=44"></script>
+<script src="js/core.js?v=44"></script>
+<script src="js/sources.js?v=44"></script>
+<script src="js/viewer.js?v=44"></script>
+<script src="js/app.js?v=44"></script>
 </body>
 </html>

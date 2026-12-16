@@ -9,7 +9,7 @@
   --line-2: #2f3640;
   --text: #e6e8eb;
   --muted: #98a2b0;
-  --faint: #6b7482;
+  --faint: #8590a0;
   --accent: #8fb3d4;
   --accent-ink: #0b0d11;
   --warn: #d2b072;
@@ -28,6 +28,14 @@ body {
   font: 16px/1.55 var(--font);
   -webkit-font-smoothing: antialiased;
   min-height: 100vh; display: flex; flex-direction: column;
+  background-image:
+    radial-gradient(1px 1px at 12% 18%, rgba(255,255,255,.55), transparent 60%),
+    radial-gradient(1px 1px at 78% 12%, rgba(255,255,255,.45), transparent 60%),
+    radial-gradient(1.2px 1.2px at 34% 64%, rgba(180,210,255,.5), transparent 60%),
+    radial-gradient(1px 1px at 91% 58%, rgba(255,255,255,.4), transparent 60%),
+    radial-gradient(1px 1px at 55% 86%, rgba(255,235,200,.45), transparent 60%),
+    radial-gradient(1px 1px at 6% 82%, rgba(255,255,255,.4), transparent 60%);
+  background-size: 420px 420px, 560px 560px, 380px 380px, 500px 500px, 460px 460px, 600px 600px;
 }
 main { flex: 1 0 auto; outline: none; }
 [hidden] { display: none !important; }
@@ -135,7 +143,8 @@ body[data-view="home"] .search.mini { visibility: hidden; }
 .look { color: #c9cfd8; }
 
 /* results */
-.obj-head { padding: 14px 0 0; max-width: 900px; }
+.obj-head { padding: 14px 0 0; }
+.obj-head > p, .obj-head > h1 { max-width: 900px; }
 .obj-head p { margin: 0 0 4px; }
 .obj-head .kicker { margin-bottom: 2px; }
 .obj-name { font-size: clamp(1.5rem, 3.6vw, 2rem); margin: 0 0 4px; line-height: 1.15; }
@@ -405,3 +414,68 @@ body[data-view="home"] .foot { margin-top: clamp(8px, 1.8vh, 24px); padding: 10p
 .viewer.presenting:not(.calm) .v-cap { bottom: 70px; }
 .vi-seeing { border-left: 2px solid var(--accent, #6aa9ff); padding-left: 12px; }
 .vi-seeing p { margin: .35em 0; }
+
+
+/* ---------- v44: lessons, tours, polish ---------- */
+/* hero: a quiet glow behind the title, and the tagline in Devanagari */
+.hero { position: relative; }
+.hero::before {
+  content: ""; position: absolute; left: 50%; top: -30%; width: min(900px, 120vw); height: 120%; transform: translateX(-50%);
+  background: radial-gradient(closest-side, rgba(88, 130, 190, .16), rgba(88, 130, 190, 0) 70%); pointer-events: none; z-index: 0;
+}
+.hero .wrap { position: relative; z-index: 1; }
+.hero-ne { margin: -.5em 0 clamp(10px, 2vh, 20px); color: var(--faint); font-family: var(--font-dev); font-size: 1rem; }
+.hero-dev { margin-bottom: clamp(2px, .6vh, 6px); }
+@media (max-height: 700px) and (min-width: 721px) { .hero-ne { display: none; } .hero-dev { margin-bottom: clamp(10px, 2.2vh, 22px); } }
+.block-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.more-link { font-size: .9rem; white-space: nowrap; }
+
+/* quick facts, tour line and questions on object pages */
+.learn { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 6px; }
+.facts { display: contents; }
+.facts > div { display: inline-flex; align-items: baseline; gap: 7px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 4px 12px; }
+.facts dt { font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); white-space: nowrap; }
+.facts dd { margin: 0; font-size: .88rem; line-height: 1.35; }
+.think { margin: 0; max-width: 760px; }
+.think summary { cursor: pointer; display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 8px; font-weight: 600; font-size: .88rem; list-style: none; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.think summary:hover { border-color: var(--accent); }
+.think summary::-webkit-details-marker { display: none; }
+.think summary::before { content: "+"; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--line-2); color: var(--accent); font-weight: 400; line-height: 1; }
+.think[open] summary::before { content: "−"; }
+.think[open] { flex-basis: 100%; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 6px 8px 4px; }
+.think[open] summary { border-color: transparent; background: transparent; }
+.think p, .think ol { margin: 0; padding: 0 8px 4px; }
+.think ol { padding-left: 30px; padding-bottom: 10px; }
+.think li { margin-bottom: 6px; font-size: .92rem; color: #cdd3db; }
+
+/* tours page */
+.tours { display: grid; gap: 28px; padding: 10px 0 20px; }
+.tour { scroll-margin-top: 80px; }
+.tour h2 { font-size: 1.3rem; margin-bottom: 2px; }
+.tour-ask { color: var(--muted); margin-bottom: 10px; }
+.tour-steps { list-style: none; margin: 0; padding: 0; border-left: 2px solid var(--line-2); margin-left: 13px; }
+.tour-steps li { position: relative; margin: 0; padding: 0 0 8px 22px; }
+.tour-step { display: flex; gap: 12px; align-items: flex-start; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--text); transition: border-color .15s, transform .15s; }
+.tour-step:hover { border-color: var(--accent); text-decoration: none; }
+.tour-n { position: absolute; left: -14px; top: 9px; width: 26px; height: 26px; border-radius: 50%; background: var(--bg); border: 2px solid var(--accent); color: var(--accent); display: grid; place-items: center; font-size: .78rem; font-weight: 700; }
+.tour-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.tour-name { font-weight: 600; }
+.tour-d { color: var(--muted); font-size: .9rem; }
+
+/* cards: a gentle fade-in for pictures and a small lift */
+@media (prefers-reduced-motion: no-preference) {
+  .thumb img, .pick-ph img { animation: akfade .45s ease both; }
+  @keyframes akfade { from { opacity: 0; } to { opacity: 1; } }
+  .card, .pick, .cat, .entry { transition: border-color .15s, transform .18s, box-shadow .18s; }
+  .card:hover, .pick:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(0, 0, 0, .35); }
+  .tour-step:hover { transform: translateX(2px); }
+}
+@media (hover: none) { .card:hover, .pick:hover { transform: none; box-shadow: none; } }
+.card:hover { border-color: var(--line-2); }
+
+/* back to top */
+.to-top { position: fixed; right: 18px; bottom: 20px; z-index: 35; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--text); cursor: pointer; display: grid; place-items: center; box-shadow: 0 6px 18px rgba(0, 0, 0, .4); }
+.to-top:hover { border-color: var(--accent); }
+.to-top svg { width: 22px; height: 22px; }
+body.filters-open .to-top { display: none; }
+@media print { .to-top { display: none; } }

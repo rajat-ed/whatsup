@@ -9,9 +9,10 @@ var path = require('path');
 global.window = global;
 require(path.join(__dirname, '../js/config.js'));
 require(path.join(__dirname, '../js/catalog.js'));
+require(path.join(__dirname, '../js/learn.js'));
 require(path.join(__dirname, '../js/core.js'));
 require(path.join(__dirname, '../js/sources.js'));
-var CORE = global.AK_CORE, CAT = global.AK_CATALOG, SRC = global.AK_SOURCES;
+var CORE = global.AK_CORE, CAT = global.AK_CATALOG, SRC = global.AK_SOURCES, LEARN = global.AK_LEARN;
 var FIX = require('./fixtures/nasa-recorded.js');
 var NASA = SRC.byId['nasa-ivl'];
 
@@ -787,6 +788,36 @@ test('turned Commons copies are left out', function () {
   assert.strictEqual(CORE.relevance({ sourceId: 'commons', title: 'Pillars of Creation (NIRCam Image) (rotated)', keywords: [], description: '' }, e).notSky, true);
   assert.strictEqual(CORE.relevance({ sourceId: 'commons', title: 'Pillars of Creation (55477481847) (90° rotate)', keywords: [], description: '' }, e).notSky, true);
   assert.strictEqual(CORE.relevance({ sourceId: 'commons', title: 'Pillars of Creation (NIRCam Image)', keywords: [], description: '' }, e).score, 1);
+});
+
+console.log('Teaching content');
+test('every quick-facts entry belongs to a real object and has 1 to 6 facts', function () {
+  Object.keys(LEARN.FACTS).forEach(function (id) {
+    assert(CAT.BY_ID[id], 'unknown id ' + id);
+    var f = LEARN.FACTS[id];
+    assert(f.length >= 1 && f.length <= 6, id + ' has ' + f.length + ' facts');
+    f.forEach(function (x) { assert(x.length === 2 && x[0] && x[1], id + ' has an empty fact'); });
+  });
+});
+test('every kind of object has three "Think about it" questions', function () {
+  CAT.CATEGORIES.forEach(function (c) { assert(LEARN.PROMPTS[c.id] && LEARN.PROMPTS[c.id].length === 3, c.id); });
+});
+test('tours only list objects in the index, once each, and have a question', function () {
+  LEARN.TOURS.forEach(function (t) {
+    assert(t.ask && t.title && t.ids.length >= 3, t.id);
+    t.ids.forEach(function (id, i) { assert(CAT.BY_ID[id], t.id + ' -> ' + id); assert.strictEqual(t.ids.indexOf(id), i, t.id + ' repeats ' + id); });
+  });
+});
+test('tourOf gives the next stop, and nothing after the last one', function () {
+  var t = LEARN.tourOf('jupiter');
+  assert.strictEqual(t.tour.id, 'solar'); assert.strictEqual(t.next, 'saturn'); assert.strictEqual(t.prev, 'mars');
+  var last = LEARN.TOURS[0].ids[LEARN.TOURS[0].ids.length - 1];
+  assert.strictEqual(LEARN.tourOf(last).next, null);
+  assert.strictEqual(LEARN.tourOf('m100'), null);
+});
+test('no quick fact claims more precision than a lower bound for changing counts', function () {
+  assert(/\+/.test(LEARN.FACTS.jupiter.filter(function (x) { return x[0] === 'Moons'; })[0][1]));
+  assert(/\+/.test(LEARN.FACTS.saturn.filter(function (x) { return x[0] === 'Moons'; })[0][1]));
 });
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');

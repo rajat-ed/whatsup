@@ -19,6 +19,12 @@ GitHub Pages or any web host, and also straight from a folder on a computer with
   "NGC 224" and "Andromeda Galaxy" all reach the same page, "Saptarishi" finds Ursa Major,
   and small typos are forgiven. When a name could mean two things ("Andromeda", "M87") it asks
   which one.
+- **Made for teaching.** Object pages carry **quick facts** (a few rounded numbers for 87 well-known
+  objects), a **Think about it** list of three questions that can be answered by looking closely at the
+  pictures, and a link to the next stop of a **guided tour**. The **Tours** page has seven short paths
+  in a teaching order (the solar system, worlds with hidden oceans, how stars are born and die, black
+  holes, comets and asteroids, galaxies, and the sky over Nepal with Nepali names). All of this text
+  is in `js/learn.js` and can be edited without touching the rest of the site.
 - **Browse and Index pages**, a "Worth a look today" section that changes daily, and a
   "Look for" line on every object saying what to notice in its images.
 - **Only images that are really about the object.** Each result is scored on where the name
@@ -158,6 +164,7 @@ index.html            the whole page
 css/style.css         layout and colours
 js/config.js          settings you may change (NASA key)
 js/catalog.js         the object index: names, other names, descriptions, what to look for
+js/learn.js           quick facts, "Think about it" questions and guided tours
 js/core.js            name matching, relevance, image-type labels, sorting, duplicates
 js/sources.js         NASA Science, NASA library, Commons and APOD requests, with timeouts and retries
 js/viewer.js          the full-screen viewer and details panel
