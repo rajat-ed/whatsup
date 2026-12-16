@@ -260,6 +260,7 @@ async function run() {
   // teaching content: quick facts and questions
   await p.goto(BASE + '?o=jupiter');
   await p.waitForSelector('.facts');
+  check('Jupiter page links to its NASA page and Wikipedia article', await p.$$eval('#objRefs a', function (l) { return l.map(function (a) { return a.href + ' ' + a.target; }).join(' | '); }) === 'https://science.nasa.gov/jupiter/ _blank | https://en.wikipedia.org/wiki/Jupiter _blank');
   check('Jupiter page shows quick facts', /142,984 km/.test(await p.textContent('.facts')) && (await p.$$('.facts > div')).length <= 4);
   check('"Think about it" starts closed and opens on click', !(await p.$eval('.think', function (d) { return d.open; })) && (await p.click('.think summary'), await p.$eval('.think', function (d) { return d.open; })) && (await p.$$('.think li')).length === 3);
   check('no Tours link in the menu', (await p.$$('.nav a[href="?tours"]')).length === 0);

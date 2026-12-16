@@ -12,6 +12,7 @@ require(path.join(__dirname, '../js/catalog.js'));
 require(path.join(__dirname, '../js/learn.js'));
 require(path.join(__dirname, '../js/core.js'));
 require(path.join(__dirname, '../js/sources.js'));
+require(path.join(__dirname, '../js/refs.js'));
 var CORE = global.AK_CORE, CAT = global.AK_CATALOG, SRC = global.AK_SOURCES, LEARN = global.AK_LEARN;
 var FIX = require('./fixtures/nasa-recorded.js');
 var NASA = SRC.byId['nasa-ivl'];
@@ -34,6 +35,15 @@ test('ids are unique and every cross-reference exists', function () {
     assert(!seen[e.id], 'duplicate ' + e.id); seen[e.id] = 1;
     (e.see || []).concat(e.o || []).forEach(function (id) { assert(CAT.BY_ID[id], e.id + ' -> ' + id); });
   });
+});
+test('every entry has a Wikipedia article; NASA links are site paths', function () {
+  var R = global.AK_REFS;
+  CAT.ENTRIES.forEach(function (e) {
+    var r = R[e.id];
+    assert(r && typeof r.w === 'string' && r.w.length > 1, 'no Wikipedia title for ' + e.id);
+    if (r.n) { assert(/^\/[a-z0-9\-_\/]+\/$/.test(r.n), e.id + ' bad NASA path ' + r.n); }
+  });
+  Object.keys(R).forEach(function (id) { assert(CAT.BY_ID[id], 'link for unknown entry ' + id); });
 });
 
 console.log('Name resolution');

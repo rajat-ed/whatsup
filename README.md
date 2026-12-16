@@ -23,6 +23,13 @@ GitHub Pages or any web host, and also straight from a folder on a computer with
   objects), a **Think about it** list of three questions that can be answered by looking closely at the
   pictures. All of this text
   is in `js/learn.js` and can be edited without touching the rest of the site.
+- **Read more links.** Every object page links to the object's Wikipedia article, and to its own
+  page on NASA Science where NASA has one (170 of 294 objects; NASA has no page of its own for most
+  named stars, constellations and some nebulae, so those show Wikipedia only). The links are stored in
+  `js/refs.js`. Each one was found through Wikipedia's and NASA Science's own APIs, never typed from
+  memory, and `tests/refcheck.html` checks them all again (see Running the tests). For a name that is
+  not in the index, the page asks both sites live and shows a link only when the site confirms that the
+  page exists.
 - **Browse and Index pages**, a "Worth a look today" section that changes daily, and a
   "Look for" line on every object saying what to notice in its images.
 - **Only images that are really about the object.** Each result is scored on where the name
@@ -146,6 +153,12 @@ would show. It needs the internet, so it is not part of the normal run:
 node tests/links.live.js
 ```
 
+To check the Read more links, open `tests/refcheck.html` on the published site (or any web server
+with internet access). It asks Wikipedia whether each stored title is an article under that exact
+name (not a redirect or a disambiguation page) and asks NASA Science whether each stored path is a
+published page. It must end with PASS. `tests/refcheck.html?find&json` lists the candidates found
+through both APIs, for adding new objects.
+
 ## The engineering brief and this site
 
 The longer brief (v2) describes a server version with Next.js, Postgres, Redis and Docker.
@@ -168,6 +181,7 @@ css/style.css         layout and colours
 js/config.js          settings you may change (NASA key)
 js/catalog.js         the object index: names, other names, descriptions, what to look for
 js/learn.js           quick facts and "Think about it" questions
+js/refs.js            checked NASA Science and Wikipedia links for every object
 js/core.js            name matching, relevance, image-type labels, sorting, duplicates
 js/sources.js         NASA Science, NASA library, Commons and APOD requests, with timeouts and retries
 js/viewer.js          the full-screen viewer and details panel

@@ -316,7 +316,7 @@
     return out.join(' · ');
   }
   function renderObjHead(e) {
-    var h = '';
+    var h = '', extra = [];
     if (e.freeText) {
       h += '<p class="kicker">Text search</p><h1 class="obj-name">' + esc(e.n) + '</h1>' +
         '<p class="obj-d muted">Images whose text contains these words.</p>';
@@ -327,16 +327,60 @@
       var akaHtml = aka.slice(0, 3).map(esc).concat(npName ? ['<span lang="ne">' + esc(npName) + '</span>'] : []);
       h += '<h1 class="obj-name">' + esc(e.n) + (akaHtml.length ? ' <span class="aka">' + akaHtml.join(' · ') + '</span>' : '') + '</h1>';
       h += '<p class="obj-d">' + esc(e.d) + (e.l ? ' <span class="look"><span>Look for</span> ' + esc(e.l) + '</span>' : '') + '</p>';
-      var extra = [];
       if (e.o && e.o.length) {
         extra.push('<span>In it</span> ' + e.o.map(function (id) { var x = CAT.BY_ID[id]; return x ? '<a href="' + objHref(x) + '">' + esc(x.n) + '</a>' : ''; }).filter(Boolean).join(' · '));
       }
       var rel = relatedLinks(e);
       if (rel) { extra.push('<span>See also</span> ' + rel); }
-      if (extra.length) { h += '<p class="rel">' + extra.join(' <i class="sep"></i> ') + '</p>'; }
-      h += learnHtml(e);
     }
+    // "Read more" links join the In it / See also line, so they add no height of their own.
+    h += '<p class="rel" id="objRel"' + (extra.length ? '' : ' hidden') + '>' + extra.join(' <i class="sep"></i> ') + '<i class="refs" id="objRefs" hidden></i></p>';
+    if (!e.freeText) { h += learnHtml(e); }
     $('objHead').innerHTML = h;
+    var r = REFS[e.id];
+    if (r && !e.generated) { showRefs(r.n ? NASA_SITE + r.n : '', r.w || ''); } else { liveRefs(e); }
+  }
+  // "Read more" links to the object's own NASA Science page and Wikipedia article.
+  // Indexed objects use links stored in js/refs.js, each checked against both sites' APIs (tests/refcheck.html).
+  // Anything else is looked up live, and a link shows only when the site confirms the page exists.
+  var REFS = window.AK_REFS || {}, NASA_SITE = 'https://science.nasa.gov';
+  function wikiUrl(t) { return 'https://en.wikipedia.org/wiki/' + encodeURIComponent(t.replace(/ /g, '_')).replace(/%2F/g, '/').replace(/%3A/g, ':').replace(/%2C/g, ','); }
+  function showRefs(nasa, wiki) {
+    var el = $('objRefs'), line = $('objRel'); if (!el || !line) { return; }
+    var a = [];
+    if (nasa) { a.push('<a href="' + esc(nasa) + '" target="_blank" rel="noopener noreferrer">NASA</a>'); }
+    if (wiki) { a.push('<a href="' + esc(wikiUrl(wiki)) + '" target="_blank" rel="noopener noreferrer">Wikipedia</a>'); }
+    if (!a.length) { el.hidden = true; return; }
+    el.innerHTML = (line.hidden ? '' : ' <i class="sep"></i> ') + '<span>Read more</span> ' + a.join(' · ');
+    el.hidden = false; line.hidden = false;
+  }
+  function getJson(u) { return fetch(u).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
+  function slugOf(x) { return x.toLowerCase().replace(/['\u2019*]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+  var NASA_JUNK = /^\/(3d-resources|apod|photojournal|astrophysics\/programs|eclips|citizen-science|about-us|learn\/basics|researchers|kids)\//;
+  function liveRefs(e) {
+    var name = e.n.trim(); if (!name || name.length > 80) { return; }
+    var wiki = getJson('https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1&prop=pageprops&ppprop=disambiguation&titles=' + encodeURIComponent(name)).then(function (d) {
+      var p = d && d.query && d.query.pages && d.query.pages[0];
+      if (!p || p.missing || p.invalid || (p.pageprops && p.pageprops.disambiguation !== undefined)) { return ''; }
+      return p.title;
+    });
+    // NASA pages only on an exact address match among object pages (planets, moons, exoplanets, stars, Hubble's Messier pages).
+    var slug = slugOf(name), m = /^messier (\d+)$/i.exec(name);
+    var asks = [['topic', slug], ['exoplanet', slug], ['star', slug]];
+    if (m) { asks.push(['mission', 'messier-' + m[1]]); }
+    var nasa = slug ? Promise.all(asks.map(function (x) {
+      return getJson(NASA_SITE + '/wp-json/wp/v2/' + x[0] + '?slug=' + encodeURIComponent(x[1]) + '&_fields=link').then(function (r) {
+        return (r || []).map(function (y) { return String(y.link || ''); }).filter(function (u) {
+          if (u.indexOf(NASA_SITE + '/') !== 0) { return false; }
+          var path = u.slice(NASA_SITE.length);
+          return !NASA_JUNK.test(path) && (x[0] !== 'mission' || path.indexOf('/explore-the-night-sky/') > 0);
+        });
+      });
+    })).then(function (ls) {
+      var all = [].concat.apply([], ls); all.sort(function (a, b) { return a.length - b.length; });
+      return all[0] || '';
+    }) : Promise.resolve('');
+    Promise.all([nasa, wiki]).then(function (r) { if (S.entry === e) { showRefs(r[0], r[1]); } });
   }
   // Quick facts and a "Think about it" activity, for objects that have them.
   function learnHtml(e) {

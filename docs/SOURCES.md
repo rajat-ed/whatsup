@@ -162,6 +162,16 @@ Each was read from the published site in a browser before it was added.
   reach the site through Commons, and each results page links to its search.
 - NASA Scientific Visualization Studio and the Aladin sky atlas are linked from each results page.
 
+- Read more links (added 16 Dec 2026): each object page links to its English Wikipedia article and,
+  where one exists, its own NASA Science page. Wikipedia titles were found with the MediaWiki API
+  (`en.wikipedia.org/w/api.php`, which allows browser requests with `origin=*`), skipping missing and
+  disambiguation pages. NASA pages were found by asking the NASA Science WordPress API for exact page
+  addresses (`science.nasa.gov/wp-json/wp/v2/<type>?slug=...`) among planet and moon pages, the
+  exoplanet and star catalogues, and Hubble's Messier and Caldwell pages. Pages about missions,
+  picture articles and children's pages were not used. `tests/refcheck.html` re-checks every stored
+  link. For names outside the index the page makes the same two lookups live, so
+  `https://en.wikipedia.org` was added to the page's allowed connections.
+
 ## Not used, and why
 
 - MAST (the Hubble and Webb data archive): serves scientific data files (FITS) and previews,
