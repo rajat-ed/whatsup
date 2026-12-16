@@ -33,6 +33,15 @@ web page (cross-origin access, "CORS"). Each source below was opened and its ans
   (`?w=480&h=480&fit=clip`).
 - Titles that start "APOD: 2026 December 7 – " are shown as APOD pictures, with the day featured.
   Other images are dated by the day they were published on NASA Science, shown under that name.
+- Checked 16 Dec 2026: NASA Science moved its whole media library to a new site in 2026, so many
+  old pictures carry a 2026 "published" day (for example a 1999 APOD of NGC 3603 shows 30 June 2026,
+  and `original_date` is empty). The site therefore reads the year, and month where given, from the
+  file's own folder (`/apod/apod/1999/october/`, `/images/2023/04/`) and uses it when it is more than
+  two months older than the published day ("Filed on NASA's site", or "Featured on APOD" for APOD
+  folders). For photojournal pictures (a `PIA` number in the file name) published in the last two
+  years, it asks the NASA Image and Video Library for that number
+  (`images-api.nasa.gov/search?nasa_id=PIA19048`, up to 16 at once) and uses its `date_created`
+  when it is older (PIA19048, "Europa's Stunning Surface": published 9 Dec 2026, released 21 Nov 2014).
 - Cross-origin access: WordPress sends `Access-Control-Allow-Origin` on its REST answers by
   default. This could not be measured from the testing machine, so it is the one source here
   that is assumed to work from a browser rather than confirmed. If it does not, the site lists
@@ -67,7 +76,9 @@ web page (cross-origin access, "CORS"). Each source below was opened and its ans
 - No key. A browser page can call it directly (it sends `Access-Control-Allow-Origin: *`).
 - No sort option, and a search returns at most 10,000 items. To show newest first, the site asks
   for year ranges from the current year backwards (2024–2026, then 2020–2023, then 2014–2019 and
-  so on) and splits a range in two when it holds more than 250 results.
+  so on) and splits a range in two when it holds more than 250 results. With "Newest first" it keeps
+  loading the next range while that range could still hold pictures newer than the 24th real
+  picture on screen, so newer NASA pictures are not held back by older ones from other sources.
 - Fields used from each item's `data[0]`: `nasa_id`, `title`, `description`, `description_508`,
   `keywords`, `center`, `date_created`, `secondary_creator`, `photographer`, `album`.
 - Image files come from `links` (`~thumb`, `~small`, `~medium`, `~large`, `~orig`) with width,
@@ -108,10 +119,17 @@ Each was read from the published site in a browser before it was added.
 - **ESA/Webb, ESO and NOIRLab image archives** (`esawebb.org/images/`, `www.eso.org/public/images/`,
   `noirlab.edu/public/images/`): the RSS feed of their newest 25 images plus their own archive search
   (`?search=` with the object's name and catalogue number), which reaches every release back to the
-  1990s. Both are open to other web pages. The search page carries its results as a list of id, title,
+  1990s. Both are open to other web pages. Since 16 Dec 2026 the archive search is asked sorted
+  newest first (`&sort=-release_date`, checked on all three archives that day) for each name, plus
+  once in the archive's own ranking for the main name. Many search results carry no date (for
+  example `jupiter-auroras1` on ESA/Webb). The site places such a picture by its position in the
+  newest-first list, between the dated pictures above and below it, sorts it by the older of the two,
+  and says so in its details ("Between 2023 and 2026"). With no dated picture below it, it gets no
+  sort date and goes after the dated ones. The search page carries its results as a list of id, title,
   size and picture address; the site keeps only results whose own title names the object. The date is
   the day the archive gives, or the month or year coded in the release number (for example `potm2501`
-  is January 2025, `eso1723` is 2017). The screen-size image is shown; the `large` image is the
+  is January 2025, `eso1723` is 2017, `annee26076a` is 2026). NOIRLab's night-sky charts ("as seen
+  from Tucson at 1:00 a.m.") are labelled as charts, so they come after real pictures. The screen-size image is shown; the `large` image is the
   download. Licence CC BY 4.0.
 - **Sky maps, through CDS Strasbourg** (`alasky.cds.unistra.fr/hips-image-services/hips2fits`):
   for every star, nebula, galaxy, cluster and constellation, the object's patch of sky cut from

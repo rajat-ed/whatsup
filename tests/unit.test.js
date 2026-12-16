@@ -783,6 +783,41 @@ test('observatory archive search pages are read beyond the newest feed', functio
   assert.strictEqual(n[0].sortDate, '2021-01-27');
 });
 
+test('NASA Science: the year kept in the file folder beats the 2026 site-move date (real items, 16 Dec 2026)', function () {
+  var N = SRC.byId['nasa-science'];
+  var mk = function (url, t, d) { return N.normalize({ id: 77, source_url: url, title: { rendered: t }, caption: { rendered: '' }, mime_type: 'image/jpeg', media_details: { width: 2000, height: 1500 }, date_gmt: d }); };
+  var a = mk('https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/1999/october/ngc3603_vlt_big.jpg', 'NGC 3603: An Active Star Cluster', '2026-06-30T23:21:53');
+  assert.strictEqual(a.sortDate, '1999-10'); assert.strictEqual(a.sourceShort, 'APOD');
+  var h = mk('https://assets.science.nasa.gov/dynamicimage/assets/science/cds/general/images/2023/04/h/hubble-ngc3603-opo1022a.jpg', 'Hubble NGC 2603', '2026-09-25T18:23:40');
+  assert.strictEqual(h.sortDate, '2023-04'); assert.strictEqual(h.sortDateLabel, "Filed on NASA's site");
+  var c = mk('https://assets.science.nasa.gov/dynamicimage/assets/science/missions/chandra/2026/250th_ngc3603.jpg', 'NGC 3603 Nebula', '2026-07-23T23:10:36');
+  assert.strictEqual(c.sortDate, '2026-07-23');
+  var j = mk('https://assets.science.nasa.gov/dynamicimage/assets/science/cds/apod/apod/2026/november/JupiterSwirls_JunoBrealey_3709.jpg', 'Swirls and Colors on Jupiter from Juno', '2026-11-21T17:35:20');
+  assert.strictEqual(j.sortDate, '2026-11');
+  var p = mk('https://assets.science.nasa.gov/dynamicimage/assets/science/psd/photojournal/pia/pia19/pia19048/PIA19048.jpg', 'Europa’s Stunning Surface', '2026-12-09T19:18:04');
+  assert.strictEqual(p.piaId, 'PIA19048'); assert.strictEqual(p.sortDate, '2026-12-09');
+});
+test('archive finds with no date are placed by the archive\'s newest-first order', function () {
+  var list = [{ sourceRecordId: 'a', sortDate: '2026' }, { sourceRecordId: 'b', sortDate: '' }, { sourceRecordId: 'c', sortDate: '2023' }, { sourceRecordId: 'd', sortDate: '' }];
+  var placed = {};
+  SRC.placeByOrder(list, {}, placed);
+  assert.deepStrictEqual(placed.b, { from: '2023', to: '2026' });
+  assert.deepStrictEqual(placed.d, { from: '', to: '2023' });
+  assert(!placed.a && !placed.c);
+});
+test('night-sky charts ("as seen from Tucson at") are charts, not photos; the photo over the telescope stays', function () {
+  assert.strictEqual(CORE.classify({ title: 'Jupiter (brightness exaggerated) and the Moon, as seen from Tucson at 12:30 a.m. on 27 February.' }).cls, 'diagram');
+  assert.strictEqual(CORE.classify({ title: 'The Moon will be close to Mars on the morning of 5 October (as seen here), and close to Jupiter the morning of 6 October.' }).cls, 'diagram');
+  assert.strictEqual(CORE.classify({ title: 'The night sky on 3 December as seen from Tucson at 9:00 p.m. MST on 6 December.' }).cls, 'diagram');
+  assert.strictEqual(CORE.classify({ title: 'Representation of stratospheric winds in Jupiter' }).cls, 'illustration');
+  assert.notStrictEqual(CORE.classify({ title: 'Jupiter and the Moon over Gemini South' }).cls, 'diagram');
+  assert.notStrictEqual(CORE.classify({ title: 'Hubble Visible View of Jupiter' }).cls, 'diagram');
+});
+test('NOIRLab sky-chart release numbers carry the year (annee26076a)', function () {
+  var n = SRC.byId.noirlab.parseSearch("var images = [ { id: 'annee26076a', title: 'Sky', width: 10, height: 10, src: 'https://storage.noirlab.edu/media/archives/images/thumb300y/annee26076a.jpg', url: '/public/images/annee26076a/', potw: '' } ];");
+  assert.strictEqual(n[0].sortDate, '2026');
+});
+
 test('turned Commons copies are left out', function () {
   var e = CAT.BY_ID.pillars;
   assert.strictEqual(CORE.relevance({ sourceId: 'commons', title: 'Pillars of Creation (NIRCam Image) (rotated)', keywords: [], description: '' }, e).notSky, true);
@@ -807,5 +842,51 @@ test('no quick fact claims more precision than a lower bound for changing counts
   assert(/\+/.test(LEARN.FACTS.saturn.filter(function (x) { return x[0] === 'Moons'; })[0][1]));
 });
 
-console.log('\n' + passed + ' passed, ' + failed + ' failed');
-process.exit(failed ? 1 : 0);
+// ---------- searches with recorded answers (fetch is replaced; nothing goes online) ----------
+var asyncTests = [];
+function atest(name, fn) { asyncTests.push({ name: name, fn: fn }); }
+function fakeFetch(route) {
+  global.fetch = function (u) {
+    var body = route(u);
+    if (body == null) { return Promise.resolve({ ok: false, status: 404 }); }
+    return Promise.resolve({ ok: true, status: 200, text: function () { return Promise.resolve(typeof body === 'string' ? body : JSON.stringify(body)); }, json: function () { return Promise.resolve(body); } });
+  };
+}
+atest('observatory archive is read newest first, and an undated picture takes the dates around it', function () {
+  var asked = [];
+  var sorted = "var images = [ { id: 'annee26076a', title: 'Mars and Jupiter appear close to one another as seen from Tucson at 1:00 a.m. on 16 November.', width: 10, height: 10, src: 'https://storage.noirlab.edu/media/archives/images/thumb300y/annee26076a.jpg', url: '/public/images/annee26076a/', potw: '' }," +
+    " { id: 'Jupiter-HST-Optical-3x', title: 'Hubble Visible View of Jupiter', width: 3000, height: 3000, src: 'https://storage.noirlab.edu/media/archives/images/thumb300y/Jupiter-HST-Optical-3x.jpg', url: '/public/images/Jupiter-HST-Optical-3x/', potw: '' }," +
+    " { id: 'noirlab2614a', title: 'Jupiter-like planet', width: 10, height: 10, src: 'https://storage.noirlab.edu/media/archives/images/thumb300y/noirlab2614a.jpg', url: '/public/images/noirlab2614a/', potw: '' } ];";
+  fakeFetch(function (u) { asked.push(u); return /feed/.test(u) ? '<rss></rss>' : sorted; });
+  return SRC.byId.noirlab.search(CAT.BY_ID.jupiter).then(function (r) {
+    assert(asked.some(function (u) { return /sort=-release_date/.test(u); }), 'no newest-first request');
+    var hst = r.records.filter(function (x) { return x.sourceRecordId === 'Jupiter-HST-Optical-3x'; })[0];
+    assert.strictEqual(hst.sortDate, '2026');
+    assert.strictEqual(hst.dateRows[0].text, '2026');
+    assert.strictEqual(r.records.filter(function (x) { return x.sourceRecordId === 'annee26076a'; })[0].cls, 'diagram');
+  });
+});
+atest('a photojournal picture carrying the site-move date gets its release day from the NASA image library', function () {
+  var media = [{ id: 1, date_gmt: '2026-12-09T19:18:04', title: { rendered: 'Europa’s Stunning Surface' }, caption: { rendered: 'The surface of Jupiter’s icy moon Europa.' }, source_url: 'https://assets.science.nasa.gov/dynamicimage/assets/science/psd/photojournal/pia/pia19/pia19048/PIA19048.jpg', mime_type: 'image/jpeg', media_details: { width: 2300, height: 1700 } }];
+  fakeFetch(function (u) {
+    if (/images-api\.nasa\.gov\/search\?nasa_id=PIA19048/.test(u)) { return { collection: { items: [{ data: [{ date_created: '2014-11-21T18:20:00Z' }] }] } }; }
+    if (/wp\/v2\/media/.test(u)) { return media; }
+    if (/image-article/.test(u)) { return []; }
+    return null;
+  });
+  return SRC.byId['nasa-science'].search(CAT.BY_ID.europa).then(function (r) {
+    var e = r.records[0];
+    assert(e, 'no record');
+    assert.strictEqual(e.sortDate, '2014-11-21');
+    assert(/NASA image library/.test(e.sortDateLabel), e.sortDateLabel);
+  });
+});
+
+asyncTests.reduce(function (p, t) {
+  return p.then(function () {
+    return Promise.resolve().then(t.fn).then(function () { passed++; console.log('  ok   ' + t.name); }, function (e) { failed++; console.log('  FAIL ' + t.name + '\n       ' + (e && e.message)); });
+  });
+}, Promise.resolve().then(function () { console.log('Searches (recorded answers)'); })).then(function () {
+  console.log('\n' + passed + ' passed, ' + failed + ' failed');
+  process.exit(failed ? 1 : 0);
+});

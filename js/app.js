@@ -466,9 +466,17 @@
     });
   }
   function autoContinue() {
-    // Keep loading older years while fewer than a screenful is showing.
-    if (!S.loading && S.windows.length && S.view.length < Math.min(S.limit, 24)) { loadNext(); }
+    // Keep loading older years while fewer than a screenful is showing, and, for "Newest first",
+    // while the next NASA Library years could still hold pictures newer than the ones on screen.
+    if (!S.loading && S.windows.length && (S.view.length < Math.min(S.limit, 24) || newerMayWait())) { loadNext(); }
     else { renderLoadState(); renderEmpty(); }
+  }
+  function newerMayWait() {
+    if (S.sort !== 'latest' || !S.windows.length) { return false; }
+    var n = Math.min(S.limit, 24);
+    var shown = S.view.filter(function (r) { return r.sortDate && CORE.sortTier(r) === 0; });
+    if (shown.length < n) { return true; }
+    return S.windows[0].to >= +String(shown[n - 1].sortDate).slice(0, 4);
   }
   function retry() {
     if (S.failed) { S.windows.unshift(S.failed); S.failed = null; S.src['nasa-ivl'].state = 'loading'; S.src['nasa-ivl'].error = null; renderSources(); loadNext(); }
@@ -812,7 +820,7 @@
       '<dt><a href="https://science.nasa.gov/" target="_blank" rel="noopener">NASA Science</a></dt><dd>New Webb, Hubble and other NASA releases, and Astronomy Picture of the Day.</dd>' +
       '<dt><a href="https://images.nasa.gov/" target="_blank" rel="noopener">NASA Image and Video Library</a></dt><dd>NASA\'s archive back to the 1920s.</dd>' +
       '<dt><a href="https://commons.wikimedia.org/" target="_blank" rel="noopener">Wikimedia Commons</a></dt><dd>Open-licence releases from ESA, ESA/Hubble, ESA/Webb, ESO, NOIRLab and other observatories. Personal uploads are left out.</dd>' +
-      '<dt><a href="https://esawebb.org/images/" target="_blank" rel="noopener">ESA/Webb</a>, <a href="https://www.eso.org/public/images/" target="_blank" rel="noopener">ESO</a>, <a href="https://noirlab.edu/public/images/" target="_blank" rel="noopener">NOIRLab</a></dt><dd>Their newest releases, read from their own feeds. Older ones come through Commons, and each results page links to their full search.</dd>' +
+      '<dt><a href="https://esawebb.org/images/" target="_blank" rel="noopener">ESA/Webb</a>, <a href="https://www.eso.org/public/images/" target="_blank" rel="noopener">ESO</a>, <a href="https://noirlab.edu/public/images/" target="_blank" rel="noopener">NOIRLab</a></dt><dd>Their newest releases from their own feeds, plus their own archive search sorted newest first. Pictures the archive lists without a date are placed by their position in that newest-first list.</dd>' +
       '<dt><a href="https://aladin.cds.unistra.fr/AladinLite/" target="_blank" rel="noopener">Sky surveys (CDS Strasbourg)</a></dt><dd>For stars, nebulae, galaxies, clusters and constellations: the object\'s patch of sky from the Digitized Sky Survey, Pan-STARRS, 2MASS (infrared) and Mellinger\'s Milky Way panorama.</dd>' +
       '<dt><a href="https://soho.nascom.nasa.gov/data/realtime-images.html" target="_blank" rel="noopener">SOHO</a>, <a href="https://epic.gsfc.nasa.gov/" target="_blank" rel="noopener">EPIC</a>, <a href="https://science.nasa.gov/mission/mars-2020-perseverance/raw-images/" target="_blank" rel="noopener">Perseverance</a></dt><dd>Today\'s Sun, today\'s whole Earth from a million miles out, and the rover\'s newest pictures from Mars.</dd>' +
       '<dt>ESA/Hubble</dt><dd>Its site cannot be read from here, so each results page links to its search. Its releases still come through Commons.</dd></dl>';

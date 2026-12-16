@@ -362,6 +362,30 @@
       .replace(/[ \t ]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   }
   var MONTHS = { january: 1, february: 2, march: 3, april: 4, may: 5, june: 6, july: 7, august: 8, september: 9, october: 10, november: 11, december: 12 };
+  var MONTH_LIST = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  // The year (and month) kept in a NASA file's folder. Returns { day: 'YYYY-MM' or 'YYYY', text, apod } or null.
+  function filedDate(url) {
+    var u = String(url || ''), m, now = new Date().getFullYear();
+    m = /\/apod\/apod\/((?:19|20)\d\d)\/([a-z]+)\//i.exec(u);
+    if (m && MONTHS[m[2].toLowerCase()] && +m[1] >= 1995 && +m[1] <= now) {
+      return { day: m[1] + '-' + pad2(MONTHS[m[2].toLowerCase()]), text: MONTH_LIST[MONTHS[m[2].toLowerCase()] - 1] + ' ' + m[1], apod: true };
+    }
+    m = /\/((?:19|20)\d\d)\/(0[1-9]|1[0-2])\//.exec(u);
+    if (m && +m[1] >= 1990 && +m[1] <= now) { return { day: m[1] + '-' + m[2], text: MONTH_LIST[+m[2] - 1] + ' ' + m[1] }; }
+    m = /\/((?:19|20)\d\d)\//.exec(u);
+    if (m && +m[1] >= 1990 && +m[1] <= now) { return { day: m[1], text: m[1] }; }
+    return null;
+  }
+  function monthsBetween(a, b) {
+    var ya = +String(a).slice(0, 4), ma = +String(a).slice(5, 7) || 1, yb = +String(b).slice(0, 4), mb = +String(b).slice(5, 7) || 1;
+    return (yb - ya) * 12 + (mb - ma);
+  }
+  // How a release date reads: "2023", "April 2023" or the day as given.
+  function dateText(d) {
+    d = String(d || '');
+    if (/^\d{4}-\d\d$/.test(d)) { return MONTH_LIST[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4); }
+    return d;
+  }
   function pad2(n) { return ('0' + n).slice(-2); }
   // A day (YYYY-MM-DD), month (YYYY-MM) or year from free text, or null. Never guesses beyond what is written.
   function parseLooseDate(t) {
@@ -424,9 +448,23 @@
       var credit = stripHtml(o.credits || (md && md.credits) || '') || creditFromText(caption) || null;
       var dateRows = [];
       if (apodDate) { dateRows.push({ label: 'Featured on APOD', value: apodDate }); }
+      else if (filedDate(base) && filedDate(base).apod) { dateRows.push({ label: 'Featured on APOD', text: filedDate(base).text }); }
       dateRows.push({ label: 'Published on NASA Science', value: published });
       if (orig) { dateRows.push({ label: 'Original date (NASA Science)', value: orig }); }
+      // science.nasa.gov moved its whole media library in 2026, so many old pictures carry a 2026 "published" day.
+      // The file's own folder often keeps the real year (and month): /apod/apod/1999/october/, /images/2023/04/, /chandra/2026/.
+      var filed = filedDate(base);
+      var filedNote = null;
+      if (!apodDate && filed && filed.apod) {
+        apodDate = filed.day; filedNote = 'Featured on APOD';
+      }
       var sortDate = apodDate || orig || published;
+      var sortLabel = apodDate ? 'Featured on APOD' : orig ? 'Original date (NASA Science)' : 'Published on NASA Science';
+      if (!orig && filed && !filed.apod && published && (filed.day.length === 4 ? +filed.day < +published.slice(0, 4) : monthsBetween(filed.day, published) > 2)) {
+        sortDate = filed.day; sortLabel = 'Filed on NASA\'s site'; filedNote = 'Filed on NASA\'s site';
+        dateRows.push({ label: 'Filed on NASA\'s site', text: filed.text });
+      }
+      var pia = /\bPIA(\d{5})\b/i.exec(base);
       var rec = {
         id: 'nasa-science:' + o.id,
         sourceId: this.id, sourceName: apodDate ? 'Astronomy Picture of the Day, on NASA Science' : this.name,
@@ -449,7 +487,8 @@
           ? 'APOD gives the day the picture was featured. The photo may have been taken earlier.'
           : 'NASA Science gives the day the image was added to its site, which is normally the release day. It does not give the date of the observation.',
         sortDate: sortDate,
-        sortDateLabel: apodDate ? 'Featured on APOD' : orig ? 'Original date (NASA Science)' : 'Published on NASA Science',
+        sortDateLabel: sortLabel,
+        piaId: pia ? 'PIA' + pia[1] : null,
         thumbUrl: base + '?w=480&h=480&fit=clip',
         previewUrl: base + '?w=1600&h=1600&fit=clip',
         mediumUrl: base + '?w=900&h=900&fit=clip',
@@ -517,8 +556,29 @@
         if (!ok) { return { error: err, errorKind: kind, records: [], total: 0, ms: ms }; }
         recs = recs.filter(function (rec) { return CORE.relevance(rec, entry).score >= 0.35; });
         recs = self.dropSizeCopies(recs);
-        return { records: recs, total: recs.length, hasMore: false, ms: ms, partialError: err };
+        return self.piaDates(recs).then(function () {
+          return { records: recs, total: recs.length, hasMore: false, ms: ms, partialError: err };
+        });
       });
+    },
+    // A photojournal picture (PIA number) that only has the NASA Science "published" day may be years older.
+    // NASA's image library keeps its real release day: ask for the newest-looking ones (up to 16, at once).
+    piaDates: function (recs) {
+      var cutoff = (new Date().getFullYear() - 1) + '-01-01';
+      var todo = recs.filter(function (r) { return r.piaId && r.sortDateLabel === 'Published on NASA Science' && r.sortDate >= cutoff; }).slice(0, 16);
+      return Promise.all(todo.map(function (r) {
+        return getJSON('https://images-api.nasa.gov/search?nasa_id=' + r.piaId + '&media_type=image', { store: SESSION, maxAge: 86400000, timeout: 8000, noRetry: true }).then(function (x) {
+          var it = x.ok && x.data && x.data.collection && x.data.collection.items;
+          var d = it && it[0] && it[0].data && it[0].data[0] && it[0].data[0].date_created;
+          if (d && /^\d{4}-\d\d-\d\d/.test(d) && d.slice(0, 10) < r.sortDate) {
+            r.sortDate = d.slice(0, 10);
+            r.sortDateLabel = 'Released (NASA image library, ' + r.piaId + ')';
+            r.dates.released = r.sortDate;
+            r.dateRows.unshift({ label: 'Released (NASA image library, ' + r.piaId + ')', value: r.sortDate });
+            r.dateNote = 'NASA Science lists this picture with the day it was added to its new site. The release day comes from NASA\'s image library.';
+          }
+        }, function () {});
+      }));
     },
     // The same picture is often uploaded several times in different sizes, with the same caption on the same day.
     // Keep the largest copy of each.
@@ -960,9 +1020,10 @@
   };
 
   /* =====================================================================
-     Newest releases from ESA/Webb, ESO and NOIRLab  (RSS feeds, no key, open to browsers)
-     These feeds list only the latest 25 images and cannot be searched, so they add the newest
-     releases that name the object. Older pictures from these observatories come through Commons.
+     ESA/Webb, ESO and NOIRLab  (RSS feeds and archive search pages, no key, open to browsers)
+     The feed gives the latest 25 releases with full dates. The archive's own search, sorted newest
+     first, reaches the whole archive; its newest 50 come first. The best-ranked matches for the main
+     name are read too, so a famous older picture is not missed.
      ===================================================================== */
   function feedSource(o) {
     return {
@@ -1028,17 +1089,26 @@
         var self = this, t0 = Date.now();
         var terms = [entry.n].concat(entry.q || []).filter(function (t, i, all) { return t && all.indexOf(t) === i; }).slice(0, 2);
         var reqs = [getJSON(o.url, { store: SESSION, maxAge: 1800000, timeout: 15000, text: true }).then(function (r) { return { r: r, feed: true }; })];
-        terms.forEach(function (t) {
-          reqs.push(getJSON(o.origin + o.path + '?search=' + encodeURIComponent(t).replace(/%20/g, '+'), { store: SESSION, maxAge: 3600000, timeout: 15000, text: true }).then(function (r) { return { r: r }; }));
-        });
+        function ask(t, newest) {
+          var url = o.origin + o.path + '?search=' + encodeURIComponent(t).replace(/%20/g, '+') + (newest ? '&sort=-release_date' : '');
+          reqs.push(getJSON(url, { store: SESSION, maxAge: 3600000, timeout: 15000, text: true }).then(function (r) { return { r: r, newest: newest }; }));
+        }
+        terms.forEach(function (t) { ask(t, true); });
+        ask(terms[0], false);
         return Promise.all(reqs).then(function (all) {
-          var seen = {}, recs = [], fails = all.filter(function (x) { return !x.r.ok; });
+          var seen = {}, recs = [], placed = {}, fails = all.filter(function (x) { return !x.r.ok; });
           if (fails.length === all.length) { return { error: errorText(fails[0].r, o.short), errorKind: fails[0].r.kind, records: [], ms: Date.now() - t0 }; }
-          all.forEach(function (x) {
-            if (!x.r.ok) { return; }
-            (x.feed ? self.parse(x.r.data) : self.parseSearch(x.r.data)).forEach(function (rec) {
+          var lists = all.map(function (x) { return x.r.ok ? (x.feed ? self.parse(x.r.data) : self.parseSearch(x.r.data)) : []; });
+          // Dates the feed gives are exact: use them to place the archive's undated finds too.
+          var known = {};
+          lists.forEach(function (list) { list.forEach(function (rec) { if (rec.sortDate && !known[rec.sourceRecordId]) { known[rec.sourceRecordId] = rec.sortDate; } }); });
+          all.forEach(function (x, i) { if (x.newest) { placeByOrder(lists[i], known, placed); } });
+          lists.forEach(function (list) {
+            list.forEach(function (rec) {
               if (seen[rec.sourceRecordId]) { return; } // the feed comes first and has the fuller record
               seen[rec.sourceRecordId] = 1;
+              if (!rec.sortDate && known[rec.sourceRecordId]) { setReleased(rec, known[rec.sourceRecordId], o.short); }
+              else if (!rec.sortDate && placed[rec.sourceRecordId]) { setPlaced(rec, placed[rec.sourceRecordId], o.short); }
               if (CORE.relevance(rec, entry).score >= 0.6) { recs.push(rec); }
             });
           });
@@ -1047,7 +1117,38 @@
       }
     };
   }
-  // Release numbers carry the year: weic2216b (2022), potm2611a (Nov 2026), eso0926a (2009), noirlab2620a, iotw2104a.
+  // The archive's newest-first list puts an undated picture between the dated ones around it.
+  // Records the bounds as placed[id] = { from: older neighbour's date, to: newer neighbour's date }.
+  function placeByOrder(list, known, placed) {
+    var dates = list.map(function (r) { return r.sortDate || known[r.sourceRecordId] || ''; });
+    list.forEach(function (r, i) {
+      if (dates[i] || placed[r.sourceRecordId]) { return; }
+      var up = '', down = '', j;
+      for (j = i - 1; j >= 0 && !up; j--) { up = dates[j]; }
+      for (j = i + 1; j < list.length && !down; j++) { down = dates[j]; }
+      if (up || down) { placed[r.sourceRecordId] = { from: down, to: up }; }
+    });
+  }
+  function setReleased(rec, day, short) {
+    rec.sortDate = day; rec.dates.published = day;
+    rec.dateRows = [day.length === 10 ? { label: 'Released by ' + short, value: day } : { label: 'Released by ' + short, text: dateText(day) }];
+    rec.dateNote = short + ' gives the release date, not the day of the observation.';
+  }
+  function setPlaced(rec, b, short) {
+    var from = b.from, to = b.to, text;
+    if (from && to && from.slice(0, 4) === to.slice(0, 4)) { text = from.slice(0, 4); }
+    else if (from && to) { text = 'Between ' + dateText(from) + ' and ' + dateText(to); }
+    else if (from) { text = dateText(from) + ' or later'; }
+    else { text = dateText(to.slice(0, 4)) + ' or earlier'; }
+    // Sort by the older bound, so the picture never looks newer than it can be. With only a newer bound
+    // the picture keeps no sort date and goes after the dated ones.
+    rec.sortDate = from || '';
+    rec.dateInferred = true;
+    rec.cardDate = from && to ? (from.slice(0, 4) === to.slice(0, 4) ? from.slice(0, 4) : from.slice(0, 4) + ' to ' + to.slice(0, 4)) : from ? from.slice(0, 4) + ' or later' : 'By ' + to.slice(0, 4);
+    rec.dateRows = [{ label: 'Released by ' + short, text: text }];
+    rec.dateNote = 'The archive lists no date with this picture. Its place in the archive\'s newest-first list puts its release at: ' + text + '.';
+  }
+  // Release numbers carry the year: weic2216b (2022), potm2611a (Nov 2026), eso0926a (2009), noirlab2620a, iotw2104a, annee26076a.
   var REL_MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
   function releaseDate(id, potw) {
     var p = /^([A-Za-z]{3,4})\.?\s+(\d{1,2}),\s+(\d{4})$/.exec(String(potw || '').trim());
@@ -1057,7 +1158,7 @@
     }
     var m = /^potm(\d\d)(\d\d)/.exec(id);
     if (m && +m[2] >= 1 && +m[2] <= 12) { return { day: '20' + m[1] + '-' + m[2], text: MONTH_NAMES[+m[2] - 1] + ' 20' + m[1] }; }
-    m = /^(?:weic|heic|potw|iotw|eso|noirlab|noao|gemini|ann|sci|opo)(\d\d)\d\d[a-z]?/.exec(id);
+    m = /^(?:weic|heic|potw|iotw|eso|noirlab|noao|gemini|annee|ann|sci|opo)(\d\d)\d\d[a-z]?/i.exec(id);
     if (m) { var y = (+m[1] > 80 ? '19' : '20') + m[1]; return { day: y, text: y }; }
     return { day: '', text: '' };
   }
@@ -1096,6 +1197,7 @@
     // A source with applies() is asked only for the objects it covers.
     oneShot: [NASA_SCIENCE, COMMONS, APOD, WEBB_FEED, ESO_FEED, NOIRLAB_FEED, SUN_LIVE, EARTH_EPIC, MARS_RAW, SURVEY],
     sesame: sesame, otypeText: otypeText,
+    filedDate: filedDate, placeByOrder: placeByOrder,
     LINK_OUTS: LINK_OUTS,
     apodKey: apodKey,
     hasOwnApodKey: function () {

@@ -61,7 +61,8 @@ GitHub Pages or any web host, and also straight from a folder on a computer with
 | [NASA Image and Video Library](https://images.nasa.gov) (`images-api.nasa.gov`) | Searched year by year, newest years first, back to 1920 | No |
 | [Wikimedia Commons](https://commons.wikimedia.org) (`commons.wikimedia.org/w/api.php`) | Newest and best-matching files; only files credited to an agency, observatory or mission are kept | No |
 | [Astronomy Picture of the Day](https://science.nasa.gov/apod/) service (`api.nasa.gov/planetary/apod`) | Reads the last 365 days and keeps entries that name the object | Yes, `DEMO_KEY` works for light use |
-| ESA/Hubble, ESA/Webb, ESO, NOIRLab websites | Linked from every results page under "Look further" | No |
+| ESA/Webb, ESO, NOIRLab image archives (RSS feed and archive search) | Newest 25 releases, plus the archive's own search sorted newest first; undated finds are placed by their position in that list | No |
+| ESA/Hubble website | Linked from every results page under "Look further" | No |
 
 All sources are asked at the same time and merged into one list, sorted by each image's own
 date. A picture that two sources share (same release number, such as `PIA26276`, `heic2501a`
@@ -73,10 +74,14 @@ Nothing in the interface is made up. If a source has no value for a field, the s
 
 **Known limits**
 
-- ESA/Hubble, ESA/Webb, ESO and NOIRLab have no search that another web page may call, so the
-  site reaches their images through the copies they publish on Wikimedia Commons, and links to
-  their own searches. A release that has not been copied to Commons yet is only reachable by
-  those links.
+- ESA/Hubble has no search that another web page may call, so its pictures come through
+  Wikimedia Commons and NASA, and each results page links to its own search.
+- NASA Science moved its media library in 2026, so its "published" day is often the move, not
+  the release. The site uses the year in the file's folder, or the release day from the NASA
+  library for photojournal (PIA) pictures, when those are older. A picture with neither keeps the
+  published day.
+- Webb, ESO and NOIRLab archive searches often give no date. Such a picture is placed by its
+  position in the archive's newest-first list, and its details say the date range it falls in.
 - MAST holds science data files, not finished pictures, so it is not used.
 - NASA Science's search was read and tested on 15 December 2026, but whether it allows reads from
   another website could not be measured from the testing machine. If it does not, the site lists
@@ -150,8 +155,8 @@ GitHub Pages cannot run a server, so this site keeps the parts that work without
   illustrations hidden by default with one-click show and always labelled, latest first by
   default, combined filters kept in the address, results that keep showing when one source
   fails, no secrets in the code.
-- Changed: ESA/Hubble, ESA/Webb, ESO and NOIRLab images are reached through Wikimedia Commons
-  instead of a crawler.
+- Changed: ESA/Webb, ESO and NOIRLab are read from their own feeds and archive search pages, and
+  ESA/Hubble through Wikimedia Commons, instead of a crawler.
 - Left out: server-side caching and database, a crawler for sites that have no browser API,
   accounts, and saved searches across devices.
 
