@@ -821,6 +821,11 @@ test('spacecraft hardware photos are not pictures of the moon (Europa Clipper, N
   assert.notStrictEqual(CORE.classify({ title: "Europa Seen Up Close by Juno's SRU" }).cls, 'event');
   assert.notStrictEqual(CORE.classify({ title: 'Conamara Color Closeup' }).cls, 'event');
 });
+test('an out-of-order archive list places nothing', function () {
+  var placed = {};
+  SRC.placeByOrder([{ sourceRecordId: 'a', sortDate: '2001' }, { sourceRecordId: 'b', sortDate: '' }, { sourceRecordId: 'c', sortDate: '2019' }], {}, placed);
+  assert.strictEqual(placed.b, undefined);
+});
 test('a release year in the title beats a later site-move date', function () {
   var a = { title: 'Orion Nebula from Hubble (2006)', sortDate: '2026-10-08', dateRows: [] };
   SRC._titleYear(a);

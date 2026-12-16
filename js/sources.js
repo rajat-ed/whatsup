@@ -1137,6 +1137,8 @@
       var up = '', down = '', j;
       for (j = i - 1; j >= 0 && !up; j--) { up = dates[j]; }
       for (j = i + 1; j < list.length && !down; j++) { down = dates[j]; }
+      // A newer date below an older one means the list is out of order here, so it places nothing.
+      if (up && down && down > up) { return; }
       if (up || down) { placed[r.sourceRecordId] = { from: down, to: up }; }
     });
   }
